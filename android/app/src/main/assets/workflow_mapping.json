@@ -1,0 +1,14 @@
+{
+  "_comment": "どのノードのどの入力にアプリの値を差し込むか。[ノードID, 入力名]。自前のAPI形式ワークフローに差し替えるときはここも合わせる（アプリのインポート機能なら自動検出される）",
+  "positive":  ["6", "text"],
+  "negative":  ["7", "text"],
+  "seed":      ["3", "seed"],
+  "steps":     ["3", "steps"],
+  "cfg":       ["3", "cfg"],
+  "sampler":   ["3", "sampler_name"],
+  "scheduler": ["3", "scheduler"],
+  "width":     ["5", "width"],
+  "height":    ["5", "height"],
+  "ckpt":      ["4", "ckpt_name"],
+  "save":      ["9", "filename_prefix"]
+}

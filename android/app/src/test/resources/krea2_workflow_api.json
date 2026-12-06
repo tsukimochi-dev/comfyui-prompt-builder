@@ -1,0 +1,251 @@
+{
+  "15": {
+    "inputs": {
+      "PowerLoraLoaderHeaderWidget": {
+        "type": "PowerLoraLoaderHeaderWidget"
+      },
+      "➕ Add Lora": "",
+      "model": [
+        "91:100",
+        0
+      ],
+      "clip": [
+        "91:92",
+        0
+      ]
+    },
+    "class_type": "Power Lora Loader (rgthree)",
+    "_meta": {
+      "title": "Power Lora Loader (rgthree)",
+      "cnr_id": "rgthree-comfy",
+      "ver": "1.0.2508241658"
+    }
+  },
+  "43": {
+    "inputs": {
+      "randomize_percent": 50,
+      "auto_strength_factor": 1,
+      "strength": 20,
+      "noise_insert": "noise on beginning steps",
+      "steps_switchover_percent": 25,
+      "seed": 905891667334878,
+      "mask_starts_at": "beginning",
+      "mask_percent": 0,
+      "log_to_console": false,
+      "noise_distribution": "uniform",
+      "granularity": "values",
+      "conditioning": [
+        "91:104",
+        0
+      ]
+    },
+    "class_type": "KreaSeedVarianceEnhancer",
+    "_meta": {
+      "title": "Seed Variance Enhancer - Krea 2 Turbo",
+      "cnr_id": "krea-seed-variance-enhancer",
+      "ver": "1515d23a5b399a44ccd97482e1105a43937268ae"
+    }
+  },
+  "112": {
+    "inputs": {
+      "filename_prefix": "2026-11-22/Krea2",
+      "images": [
+        "91:94",
+        0
+      ]
+    },
+    "class_type": "SaveImage",
+    "_meta": {
+      "title": "画像を保存",
+      "cnr_id": "comfy-core",
+      "ver": "0.28.0"
+    }
+  },
+  "91:92": {
+    "inputs": {
+      "clip_name": "example_clip.safetensors",
+      "type": "krea2",
+      "device": "default"
+    },
+    "class_type": "CLIPLoader",
+    "_meta": {
+      "title": "CLIPを読み込む",
+      "cnr_id": "comfy-core",
+      "ver": "0.28.0"
+    }
+  },
+  "91:93": {
+    "inputs": {
+      "width": 1440,
+      "height": 1920,
+      "batch_size": 1
+    },
+    "class_type": "EmptyLatentImage",
+    "_meta": {
+      "title": "空の潜在画像",
+      "cnr_id": "comfy-core",
+      "ver": "0.28.0"
+    }
+  },
+  "91:104": {
+    "inputs": {
+      "text": "",
+      "clip": [
+        "15",
+        1
+      ]
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "Positive Prompt",
+      "cnr_id": "comfy-core",
+      "ver": "0.28.0"
+    }
+  },
+  "91:96": {
+    "inputs": {
+      "text": "blurry, lowres, pixelated, low quality, worst quality, jpeg artifacts, noise, grain, compression, chromatic aberration, out of focus, plastic skin,blurry, lowres, pixelated, low quality, worst quality, jpeg artifacts, noise, grain, compression, chromatic aberration, out of focus, plastic skin,waxy skin, over-saturated colors, warped anatomy, smeared details, over-processing, composite look",
+      "clip": [
+        "15",
+        1
+      ]
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "Negative Prompt",
+      "cnr_id": "comfy-core",
+      "ver": "0.25.0"
+    }
+  },
+  "91:100": {
+    "inputs": {
+      "unet_name": "example_unet.safetensors",
+      "weight_dtype": "default"
+    },
+    "class_type": "UNETLoader",
+    "_meta": {
+      "title": "拡散モデルを読み込む",
+      "cnr_id": "comfy-core",
+      "ver": "0.28.0"
+    }
+  },
+  "91:94": {
+    "inputs": {
+      "samples": [
+        "91:109",
+        0
+      ],
+      "vae": [
+        "91:113",
+        0
+      ]
+    },
+    "class_type": "VAEDecode",
+    "_meta": {
+      "title": "VAEデコード",
+      "cnr_id": "comfy-core",
+      "ver": "0.28.0"
+    }
+  },
+  "91:101": {
+    "inputs": {
+      "samples": [
+        "91:108",
+        0
+      ],
+      "vae": [
+        "91:113",
+        0
+      ]
+    },
+    "class_type": "VAEDecode",
+    "_meta": {
+      "title": "VAEデコード",
+      "cnr_id": "comfy-core",
+      "ver": "0.28.0"
+    }
+  },
+  "91:108": {
+    "inputs": {
+      "eta": 0.5,
+      "sampler_name": "linear/euler",
+      "scheduler": "beta",
+      "steps": 12,
+      "steps_to_run": -1,
+      "denoise": 1,
+      "cfg": 1,
+      "seed": 328972846081330,
+      "sampler_mode": "standard",
+      "bongmath": true,
+      "model": [
+        "15",
+        0
+      ],
+      "positive": [
+        "43",
+        0
+      ],
+      "negative": [
+        "91:96",
+        0
+      ],
+      "latent_image": [
+        "91:93",
+        0
+      ]
+    },
+    "class_type": "ClownsharKSampler_Beta",
+    "_meta": {
+      "title": "ClownsharKSampler (Pass 1)",
+      "cnr_id": "RES4LYF",
+      "ver": "022c873c6d198c67b3312a1804336533a050df18"
+    }
+  },
+  "91:109": {
+    "inputs": {
+      "eta": 0.5,
+      "sampler_name": "exponential/res_4s_munthe-kaas",
+      "scheduler": "kl_optimal",
+      "steps": 3,
+      "steps_to_run": -1,
+      "denoise": 0.27,
+      "cfg": 1,
+      "seed": 12345454,
+      "sampler_mode": "standard",
+      "bongmath": true,
+      "model": [
+        "15",
+        0
+      ],
+      "positive": [
+        "91:104",
+        0
+      ],
+      "negative": [
+        "91:96",
+        0
+      ],
+      "latent_image": [
+        "91:108",
+        0
+      ]
+    },
+    "class_type": "ClownsharKSampler_Beta",
+    "_meta": {
+      "title": "ClownsharKSampler (Pass 2)",
+      "cnr_id": "RES4LYF",
+      "ver": "022c873c6d198c67b3312a1804336533a050df18"
+    }
+  },
+  "91:113": {
+    "inputs": {
+      "vae_name": "qwen_image_vae.safetensors"
+    },
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "VAEを読み込む",
+      "cnr_id": "comfy-core",
+      "ver": "0.46.0"
+    }
+  }
+}

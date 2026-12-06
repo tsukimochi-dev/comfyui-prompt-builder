@@ -1,0 +1,24 @@
+# build output
+**/build/
+android/.gradle/
+android/.kotlin/
+android/local.properties
+*.iml
+.idea/
+# binaries / backups (APKs go to GitHub Releases)
+apk/
+*.apk
+*.aab
+v1-backup/
+v2-backup/
+# secrets
+*.jks
+*.keystore
+.env
+# python
+__pycache__/
+*.pyc
+
+# local mock output
+mock_server/output/
+android/app/build/

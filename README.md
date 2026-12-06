@@ -1,0 +1,161 @@
+# ComfyUI Prompt Viewer (Android)
+
+A native **Kotlin / Jetpack Compose** Android client for a **self-hosted [ComfyUI](https://github.com/comfyanonymous/ComfyUI)**, built around one idea: **assemble prompts from bilingual (Japanese / English) parts instead of typing them**, then generate, browse and re-run images straight from your phone.
+
+> Personal project. Not affiliated with, endorsed by, or sponsored by Comfy Org / ComfyUI. Issues and pull requests are welcome, but I handle them when I can.
+
+<p align="center">
+  <img src="docs/screenshots/01_parts_outfit_layers.png" width="23%" alt="Outfit picker with body-part x layer slots">
+  <img src="docs/screenshots/02_style_sheet.png" width="23%" alt="Per-part color / tone / pattern / material sheet">
+  <img src="docs/screenshots/03_part_thumbnails.png" width="23%" alt="Parts shown as thumbnails">
+  <img src="docs/screenshots/04_generate_done.png" width="23%" alt="Generate screen with result">
+</p>
+<p align="center">
+  <img src="docs/screenshots/06_parts_person_chips.png" width="23%" alt="Character parts as chips">
+  <img src="docs/screenshots/05_history_viewer.png" width="23%" alt="Date-grouped history viewer">
+</p>
+
+(Screenshots are produced by the automated Robolectric end-to-end test against the bundled mock ComfyUI server, so all images are neutral placeholder images.)
+
+## Features
+
+- **Bilingual prompt parts** - **1,432 built-in parts** (about 1,500 with the modular outfit parts) in 15 categories (art style, character, outfit, pose, gesture, expression, location, season/time/weather, composition/camera, light/mood, color palette, props, interaction, effects, quality/negatives). Every part has a Japanese label and an English prompt fragment. Search, add, edit and delete your own, pick an aspect ratio and the image size follows, one-tap dice per category.
+- **Outfit picker: body part x layer** - tap a silhouette (head / upper body / lower body / feet / full outfit / accessories); upper and lower body have **outer / inner / base** layers with one item per slot. Outfits are ordered correctly in the final prompt.
+- **Per-part style** - color (18), tone (5), pattern (8), sheerness (2) and material (10) for each outfit part, merged into natural English word order (e.g. `wearing a pastel pink floral chiffon t-shirt`). Temporarily mute a part without losing it.
+- **Part thumbnails** - show parts as chips or as medium / large thumbnails. Import thumbnail folders / zips, or **generate them in the app** through your own ComfyUI (stored small, inside the app only).
+- **Templates** - load other parts sets (same JSON format as `prompt-parts/merged.json`), switch and delete them; selections are remembered per template.
+- **Restore parts from an image** - open a generated image and rebuild the part selection (and styles) from its prompt.
+- **Generate** - model / size / seed / steps / CFG / sampler / scheduler from your server's `object_info`, live progress and previews over WebSocket, interrupt, **queue** (xN), import your own API-format workflow (auto-detects the nodes to fill).
+- **History, queue and cache** - date-grouped grid of the server history, incremental sync, pinch-zoom full-screen viewer, favorites, "regenerate with the same / a new seed", cache usage by day with selective cleanup. Images are kept **inside the app, not in the phone gallery**.
+- **Offline JA <-> EN translation** - on-device Google ML Kit translation (about 30 MB model, downloaded once).
+- **Tailscale-friendly** - plain `http://` is allowed for `*.ts.net` (the Tailscale tunnel is encrypted); no cloud, no account, no analytics.
+
+## Requirements
+
+- A running ComfyUI (recent version recommended) reachable from the phone.
+- Android 8.0+ (minSdk 26), arm64 phone or x86_64 emulator.
+- To build: JDK 17 and the Android SDK (platform 34). The Gradle wrapper is included.
+
+## Server setup (ComfyUI side)
+
+By default ComfyUI listens on `127.0.0.1` only. Make it reachable **only through your Tailscale address**:
+
+```bash
+python main.py --listen <your-tailscale-ip> --port 8188   # e.g. 100.x.y.z - do NOT use 0.0.0.0
+```
+
+- Allow TCP 8188 inbound for your private / Tailscale network in the PC firewall.
+- `--enable-cors-header` is **not** needed (native app, no browser).
+- In the app: Settings -> ComfyUI URL -> `http://<your-pc>.<your-tailnet>.ts.net:8188` (or `http://<your-tailscale-ip>:8188`) -> Save & connect.
+
+### Security note
+
+ComfyUI has no authentication. **Do not expose it to the internet** (no port forwarding, no `0.0.0.0` on a public network). Keep it inside a private network such as Tailscale. The app stores generated images in app-private storage (not the gallery), and has an optional "hide screen" mode (`FLAG_SECURE`).
+
+## Build
+
+```bash
+cd android
+./gradlew assembleDebug            # app/build/outputs/apk/debug/app-debug.apk
+./gradlew testDebugUnitTest        # unit + Robolectric tests
+```
+
+Install the debug APK with `adb install -r app/build/outputs/apk/debug/app-debug.apk` (or copy it to the phone and allow "install unknown apps").
+
+### End-to-end tests with a mock ComfyUI
+
+`mock_server/mock_comfyui.py` (Python 3, `aiohttp`, `Pillow`) speaks the same REST / WebSocket protocol as ComfyUI (queue, progress, binary previews, history, `/view`, errors) so the whole app can be tested without a GPU:
+
+```bash
+pip install aiohttp pillow
+python3 mock_server/mock_comfyui.py --output /tmp/mock_out --extra-history 60 --step-delay 0.2 &   # start fresh each run
+cd android
+./gradlew testDebugUnitTest -Pe2e --tests '*AppE2eTest*'      # screenshots -> app/build/e2e-screenshots/
+```
+
+`python3 mock_server/protocol_check.py` is a quick protocol smoke test. It runs the app's real UI on the JVM (Robolectric + Compose test) against the mock and also takes the screenshots in `docs/screenshots/`.
+
+## Project layout
+
+```
+android/app/src/main/java/com/tsukimochi/comfyviewer/
+  core/   protocol, workflow patching, prompt parts, outfit slots / styles
+  data/   ComfyUI client, image store / cache, settings, translator, parts & thumbnails
+  ui/     Compose screens (generate, viewer, parts picker, settings)
+android/app/src/main/assets/   bundled parts (prompt_parts.json) and default workflow
+android/app/src/test/          unit tests + Robolectric E2E
+mock_server/                   mock ComfyUI + protocol check
+prompt-parts/merged.json       the bundled parts in readable form
+docs/                          screenshots and research notes
+```
+
+## Built with Grok
+
+This app was **designed, implemented, built and tested together with Grok Bot**, an AI assistant powered by Grok. Grok Bot wrote the Kotlin / Compose code, the mock server and the test suites (unit tests plus a Robolectric end-to-end suite), ran the Gradle builds and iterated on the UI from my feedback. I steered the product decisions and used the app on my own phone.
+
+## Data note
+
+The bundled parts set is intentionally **all-ages / family-friendly** (everyday and work fashion, uniforms, dresses, loungewear, plain base-layer items such as camisole tops and under-skirt leggings). You can load your own parts JSON as a template.
+
+## License
+
+[MIT](LICENSE) (c) 2026 tsukimochi-dev. Third-party libraries (Jetpack Compose, OkHttp, Coil, Google ML Kit, ...) keep their own licenses. "ComfyUI" is a project by its respective authors.
+
+---
+
+# 日本語
+
+## ComfyUI プロンプトビューアー（Android）
+
+自分のPCで動かしている **ComfyUI** に、スマホから直接つないで画像を作る **Kotlin / Jetpack Compose 製のネイティブ Android アプリ**です。いちばんの特徴は、**日本語・英語の両方がついた「部品」を選ぶだけでプロンプトを組み立てられる**ことです。
+
+> 個人プロジェクトです。Comfy Org / ComfyUI とは関係ありません。IssueやPRは歓迎ですが、対応できるときに対応します。
+
+### 主な機能
+
+- **日英の部品**：**同梱1,432個**（服の部位×レイヤー部品を含めて約1,500個）・15分類。検索、自分での追加・修正・削除、縦横比を選ぶとサイズも決まる、カテゴリごとの🎲
+- **服の 部位×レイヤー**：シルエットをタップして 頭／上半身／下半身／足元／全身／小物 を選択。上半身・下半身は **アウター／インナー／ベース** の3レイヤーで、1枠に1つだけ
+- **部品ごとの 色・トーン・柄・透け感・素材**（自然な英語の語順で挿入）と、選んだまま一時OFF
+- **部品サムネ**：チップ／画像（中・大）表示。フォルダ・zip の取り込み、アプリの中での自動生成（ComfyUI 側の output に残さない設定あり）
+- **テンプレート**：別の部品セット（JSON）の読み込み・切り替え・削除
+- **画像から部品に戻す**：生成した画像のプロンプトから部品と色柄を復元
+- **生成**：モデル・サイズ・シード・ステップ・CFG・サンプラー、WebSocket で進み具合と途中経過、中止、予約（キュー）、自前のAPI形式ワークフローの取り込み
+- **履歴・予約・キャッシュ**：日付ごとのグリッド、差分同期、全画面ピンチズーム、お気に入り、同じ／新しいシードで描き直し。画像は **ギャラリーではなくアプリの中だけ** に保存
+- **オフライン日英翻訳**（Google ML Kit、スマホの中で完結）
+- **Tailscale 向け**：`*.ts.net` への http 接続を許可（通信路は Tailscale で暗号化）
+
+### つかい方
+
+1. PCで ComfyUI を **Tailscale のIPだけで待ち受け** て起動します（`0.0.0.0` は使わない）
+   ```bash
+   python main.py --listen <TailscaleのIP> --port 8188   # 例: 100.x.y.z
+   ```
+2. PCのファイアウォールで 8188/TCP の受信を、プライベートネットワークに対して許可
+3. スマホにも Tailscale を入れて同じ tailnet に参加
+4. アプリの 設定 →「ComfyUI のURL」に `http://<PC名>.<tailnet名>.ts.net:8188`（または `http://<TailscaleのIP>:8188`）を入れて「保存して接続」
+
+### ビルド
+
+```bash
+cd android
+./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
+./gradlew testDebugUnitTest
+```
+
+必要なもの：JDK 17、Android SDK（platform 34）、Android 8.0 以上の端末。
+
+### セキュリティ
+
+ComfyUI には認証がありません。**インターネットに公開しないでください**（ポート開放や公開ネットワークでの `0.0.0.0` 待ち受けは避ける）。Tailscale などの閉じたネットワークの中で使います。生成画像はアプリ専用領域に保存され、ギャラリーには出ません。
+
+### Grok と作りました
+
+このアプリは、Grok を搭載した AI アシスタント **Grok Bot** と一緒に、**設計・実装・ビルド・テストまで** 行って作りました。Kotlin / Compose のコード、モックサーバー、テスト（ユニットテストと Robolectric の E2E）は Grok Bot が書き、私が方針を決めて実機で使いながら改善しています。
+
+### 部品データについて
+
+同梱の部品は、公開用に **全年齢向け** に整えています（普段着・仕事着・制服風・ドレス・ルームウェアなど）。「ベース」レイヤーには、キャミソールやスカートの下のスパッツなど、ふつうのアイテムだけを入れています。自分用の部品は JSON のテンプレートとして読み込めます。
+
+### ライセンス
+
+[MIT](LICENSE) © 2026 tsukimochi-dev
