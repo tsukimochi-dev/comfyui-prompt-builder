@@ -5,7 +5,7 @@ import org.json.JSONObject
 /** 服の部位（Windows 版 Prompt Studio の BodyZone と同じ） */
 enum class Zone(val id: String, val ja: String) {
     HEAD("head", "頭"), UPPER("upper", "上半身"), LOWER("lower", "下半身"),
-    FEET("feet", "脚・足元"), FULL("full", "全身コーデ"), ACCESSORY("accessory", "小物・素材");
+    FEET("feet", "脚"), FULL("full", "全身コーデ"), ACCESSORY("accessory", "小物");
 
     val hasLayers: Boolean get() = this == UPPER || this == LOWER
 

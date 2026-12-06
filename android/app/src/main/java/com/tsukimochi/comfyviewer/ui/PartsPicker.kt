@@ -129,7 +129,7 @@ fun PartsPicker(vm: AppViewModel, onClose: () -> Unit) {
                 }
                 OutlinedTextField(
                     value = query, onValueChange = { query = it }, singleLine = true,
-                    placeholder = { Text("部品をさがす（日本語でも英語でも）") },
+                    placeholder = { Text("部品をさがす", maxLines = 1, softWrap = false) },
                     leadingIcon = { Icon(Icons.Filled.Search, null) },
                     trailingIcon = if (query.isNotEmpty()) ({ IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Clear, "検索を消す") } }) else null,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -364,36 +364,32 @@ private fun OutfitPanel(vm: AppViewModel, cat: PartCategory, slot: OutfitSlot, o
         Row(verticalAlignment = Alignment.Top) {
             Silhouette(slot.zone, filledZones, onZone = { z ->
                 onSlot(OutfitSlot(z, if (z.hasLayers) (slot.layer ?: Layer.INNER) else null))
-            }, modifier = Modifier.size(width = 74.dp, height = 150.dp).testTag("silhouette"))
-            Spacer(Modifier.width(10.dp))
+            }, modifier = Modifier.size(width = 60.dp, height = 126.dp).testTag("silhouette"))
+            Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("${slot.label} をえらんでるよ", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    listOf(Zone.HEAD, Zone.UPPER, Zone.LOWER, Zone.FEET, Zone.FULL, Zone.ACCESSORY).forEach { z ->
-                        FilterChip(selected = slot.zone == z, onClick = { onSlot(OutfitSlot(z, if (z.hasLayers) (slot.layer ?: Layer.INNER) else null)) },
-                            label = { Text(z.ja + if (z in filledZones) " ●" else "") })
+                Text("${slot.label} をえらんでるよ", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // v3.1: 3行にまとめた。1行目 = 頭 / 脚 / 小物 / 全身、2行目 = 上半身の3レイヤー、3行目 = 下半身の3レイヤー
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf(Zone.HEAD, Zone.FEET, Zone.ACCESSORY, Zone.FULL).forEach { z ->
+                        val s = OutfitSlot(z)
+                        SlotButton(if (z == Zone.FULL) "全身" else z.ja, pc.outfitPart(s), slot == s, Modifier.weight(1f).testTag("slotBtn:" + s.key)) { onSlot(s) }
                     }
                 }
-                if (slot.zone.hasLayers) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf(Zone.UPPER, Zone.LOWER).forEach { z ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (z == Zone.UPPER) "上" else "下", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary, modifier = Modifier.width(14.dp))
                         Layer.entries.forEach { l ->
-                            val chosen = pc.outfitPart(OutfitSlot(slot.zone, l)).firstOrNull()
-                            Column(
-                                Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
-                                    .background(if (slot.layer == l) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                                    .clickable { onSlot(OutfitSlot(slot.zone, l)) }.padding(6.dp),
-                            ) {
-                                Text(l.ja, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                                Text(chosen?.ja ?: "なし", style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
+                            val s = OutfitSlot(z, l)
+                            SlotButton(l.ja, pc.outfitPart(s), slot == s, Modifier.weight(1f).testTag("slotBtn:" + s.key)) { onSlot(s) }
                         }
                     }
                 }
-                pc.outfitPart(slot).lastOrNull()?.let { p ->
-                    OutlinedButton(onClick = { onStyle(p) }, contentPadding = SmallPad) {
-                        Text("🎨 「${p.ja}」の色・柄" + (pc.styles[p.id]?.let { "（${it.labelJa()}）" } ?: ""), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
+            }
+        }
+        pc.outfitPart(slot).lastOrNull()?.let { p ->
+            OutlinedButton(onClick = { onStyle(p) }, contentPadding = SmallPad, modifier = Modifier.fillMaxWidth()) {
+                Text("🎨 「${p.ja}」の色・柄" + (pc.styles[p.id]?.let { "（${it.labelJa()}）" } ?: ""), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         // 枠ごとのバッジ（横にスクロール）
@@ -403,6 +399,26 @@ private fun OutfitPanel(vm: AppViewModel, cat: PartCategory, slot: OutfitSlot, o
                 SlotBadge(s, chosen, current = s == slot, pc = pc, onClick = { onSlot(s) }, onStyle = onStyle)
             }
         }
+    }
+}
+
+/** 枠を選ぶ小さなボタン：名前（選んでいれば ●）と、いま選んでいる部品の名前（長いときは …） */
+@Composable
+private fun SlotButton(label: String, chosen: List<Part>, current: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val p = chosen.lastOrNull()
+    Column(
+        modifier.clip(RoundedCornerShape(8.dp))
+            .border(if (current) 2.dp else 1.dp, if (current) cs.primary else cs.outlineVariant, RoundedCornerShape(8.dp))
+            .background(if (current) cs.primaryContainer else if (p != null) cs.secondaryContainer.copy(alpha = 0.5f) else cs.surfaceVariant.copy(alpha = 0.4f))
+            .clickable(onClick = onClick).padding(horizontal = 5.dp, vertical = 3.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            if (p != null) Text("●", fontSize = 9.sp, lineHeight = 12.sp, color = cs.primary, modifier = Modifier.padding(start = 2.dp))
+        }
+        Text((p?.ja ?: "なし") + if (chosen.size > 1) " +${chosen.size - 1}" else "", style = MaterialTheme.typography.labelSmall,
+            color = if (p != null) cs.onSurface else cs.outline, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -466,9 +482,10 @@ private fun Silhouette(active: Zone, filled: Set<Zone>, onZone: (Zone) -> Unit, 
 @Composable
 private fun StyleSheet(p: Part, current: StyleMod?, onChange: (StyleMod?) -> Unit, onClose: () -> Unit) {
     val s = current ?: StyleMod()
-    Box(Modifier.fillMaxSize().background(Color(0x88000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0x88000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)) {
+        // v3.1: 色・素材が増えたので、画面の高さの85%まで伸ばす（それ以上は中でスクロール）
         Surface(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = 560.dp).navigationBarsPadding()
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = maxHeight * 0.85f).navigationBarsPadding()
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
             shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp), tonalElevation = 6.dp,
         ) {
@@ -480,11 +497,11 @@ private fun StyleSheet(p: Part, current: StyleMod?, onChange: (StyleMod?) -> Uni
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     OutfitMeta.COLORS.forEach { c ->
                         val on = s.color == c.id
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(44.dp).clip(RoundedCornerShape(6.dp))
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(64.dp).clip(RoundedCornerShape(6.dp))
                             .clickable { onChange(s.copy(color = if (on) null else c.id)) }.padding(2.dp)) {
                             Box(Modifier.size(28.dp).clip(CircleShape).background(Color(c.argb ?: 0xFF888888))
                                 .border(if (on) 3.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape))
-                            Text(c.ja, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Clip)
+                            Text(c.ja, fontSize = 9.sp, lineHeight = 10.sp, maxLines = 3, textAlign = androidx.compose.ui.text.style.TextAlign.Center, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }

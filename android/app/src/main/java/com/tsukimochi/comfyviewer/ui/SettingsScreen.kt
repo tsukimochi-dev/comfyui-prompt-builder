@@ -178,7 +178,7 @@ fun SettingsScreen(vm: AppViewModel) {
             OutlinedButton(onClick = { vm.resyncFromScratch() }) { Text("履歴を最初から取り込み直す") }
         }
 
-        Text("ComfyUI 生成＆ビューアー v3.0", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("ComfyUI 生成＆ビューアー v3.1", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
     if (showCache) CacheDialog(vm, onClose = { showCache = false })

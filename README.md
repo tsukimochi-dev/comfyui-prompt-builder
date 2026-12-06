@@ -13,15 +13,24 @@ A native **Kotlin / Jetpack Compose** Android client for a **self-hosted [ComfyU
 <p align="center">
   <img src="docs/screenshots/06_parts_person_chips.png" width="23%" alt="Character parts as chips">
   <img src="docs/screenshots/05_history_viewer.png" width="23%" alt="Date-grouped history viewer">
+  <img src="docs/screenshots/07_style_sheet_materials.png" width="23%" alt="Per-part style sheet with new materials">
 </p>
 
 (Screenshots are produced by the automated Robolectric end-to-end test against the bundled mock ComfyUI server, so all images are neutral placeholder images.)
 
+## What's new in v3.1
+
+- The parts search hint is just "部品をさがす" so it fits on one line on a phone.
+- Per-part style sheet: **11 new colors** (emerald green, sage green, mint green, mustard, terracotta, camel, milk-tea beige, bordeaux, charcoal gray, champagne gold, silver) and **9 new materials** (tweed, linen, suede, tulle, organza, mohair, fleece, ribbed knit, cashmere wool). The sheet grows up to 85% of the screen height and scrolls inside.
+- The outfit category's separate "Color" and "Material" groups are gone (styling is per part now): 1,363 bundled parts, 1,431 with the outfit parts. Old saved selections that point at the removed parts load fine (ignored); restoring from an old image keeps those phrases as free text.
+- Outfit slot picker compacted into **3 rows** that fit a 400 dp phone: head / legs / accessories / full outfit; upper body outer / inner / base; lower body outer / inner / base. Tap a layer to select that slot directly. Buttons show the chosen item (ellipsized) and a dot when something is selected.
+- Version 3.1 (versionCode 4). Same debug signing key, so it installs over v3.
+
 ## Features
 
-- **Bilingual prompt parts** - **1,432 built-in parts** (about 1,500 with the modular outfit parts) in 15 categories (art style, character, outfit, pose, gesture, expression, location, season/time/weather, composition/camera, light/mood, color palette, props, interaction, effects, quality/negatives). Every part has a Japanese label and an English prompt fragment. Search, add, edit and delete your own, pick an aspect ratio and the image size follows, one-tap dice per category.
-- **Outfit picker: body part x layer** - tap a silhouette (head / upper body / lower body / feet / full outfit / accessories); upper and lower body have **outer / inner / base** layers with one item per slot. Outfits are ordered correctly in the final prompt.
-- **Per-part style** - color (18), tone (5), pattern (8), sheerness (2) and material (10) for each outfit part, merged into natural English word order (e.g. `wearing a pastel pink floral chiffon t-shirt`). Temporarily mute a part without losing it.
+- **Bilingual prompt parts** - **1,363 built-in parts** (1,431 with the modular outfit parts) in 15 categories (art style, character, outfit, pose, gesture, expression, location, season/time/weather, composition/camera, light/mood, color palette, props, interaction, effects, quality/negatives). Every part has a Japanese label and an English prompt fragment. Search, add, edit and delete your own, pick an aspect ratio and the image size follows, one-tap dice per category.
+- **Outfit picker: body part x layer** - three compact rows of buttons next to a small tappable silhouette - head / legs / accessories / full outfit, then the **outer / inner / base** layers of the upper body, then the same three for the lower body - with one item per slot. Each button shows the item you picked. Outfits are ordered correctly in the final prompt.
+- **Per-part style** - color (29), tone (5), pattern (8), sheerness (2) and material (19) for each outfit part, merged into natural English word order (e.g. `wearing a pastel pink floral chiffon t-shirt`). Temporarily mute a part without losing it.
 - **Part thumbnails** - show parts as chips or as medium / large thumbnails. Import thumbnail folders / zips, or **generate them in the app** through your own ComfyUI (stored small, inside the app only).
 - **Templates** - load other parts sets (same JSON format as `prompt-parts/merged.json`), switch and delete them; selections are remembered per template.
 - **Restore parts from an image** - open a generated image and rebuild the part selection (and styles) from its prompt.
@@ -111,11 +120,19 @@ The bundled parts set is intentionally **all-ages / family-friendly** (everyday 
 
 > 個人プロジェクトです。Comfy Org / ComfyUI とは関係ありません。IssueやPRは歓迎ですが、対応できるときに対応します。
 
+### v3.1 の変更点
+
+- 部品の検索欄のヒントを「部品をさがす」だけにして、スマホで1行に収まるように
+- 部品ごとのスタイルに **色を11色**（エメラルドグリーン・セージグリーン・ミントグリーン・マスタード・テラコッタ・キャメル・ミルクティーベージュ・ボルドー・チャコールグレー・シャンパンゴールド・シルバー）、**素材を9種**（ツイード・リネン・スエード・チュール・オーガンジー・モヘア・フリース・リブニット・カシミヤウール）追加。シートは画面の高さの85%まで伸びて、はみ出す分は中でスクロール
+- 服装カテゴリの「色」「素材」グループを外しました（色・素材は部品ごとに選ぶため）。同梱1,363個、服の部位×レイヤー部品を含めて1,431個。昔の保存に消えた部品が入っていても落ちず、昔の画像から戻すと該当の文は「部品以外の文」に残ります
+- 服装の部位ボタンとレイヤーを **3行** にまとめました（頭／脚／小物／全身 → 上半身のレイヤー → 下半身のレイヤー）。押すとその枠を直接えらべて、選んだ部品の名前と ● が出ます
+- バージョン 3.1（versionCode 4）。署名は同じなので v3 の上から上書きインストールできます
+
 ### 主な機能
 
-- **日英の部品**：**同梱1,432個**（服の部位×レイヤー部品を含めて約1,500個）・15分類。検索、自分での追加・修正・削除、縦横比を選ぶとサイズも決まる、カテゴリごとの🎲
-- **服の 部位×レイヤー**：シルエットをタップして 頭／上半身／下半身／足元／全身／小物 を選択。上半身・下半身は **アウター／インナー／ベース** の3レイヤーで、1枠に1つだけ
-- **部品ごとの 色・トーン・柄・透け感・素材**（自然な英語の語順で挿入）と、選んだまま一時OFF
+- **日英の部品**：**同梱1,363個**（服の部位×レイヤー部品を含めて1,431個）・15分類。検索、自分での追加・修正・削除、縦横比を選ぶとサイズも決まる、カテゴリごとの🎲
+- **服の 部位×レイヤー**：小さなシルエットと **3行のボタン**（頭／脚／小物／全身、上半身の アウター／インナー／ベース、下半身の同じ3つ）で枠を選択。選んだ部品の名前がボタンに出て、1枠に1つだけ
+- **部品ごとの 色（29）・トーン・柄・透け感・素材（19）**（自然な英語の語順で挿入）と、選んだまま一時OFF
 - **部品サムネ**：チップ／画像（中・大）表示。フォルダ・zip の取り込み、アプリの中での自動生成（ComfyUI 側の output に残さない設定あり）
 - **テンプレート**：別の部品セット（JSON）の読み込み・切り替え・削除
 - **画像から部品に戻す**：生成した画像のプロンプトから部品と色柄を復元

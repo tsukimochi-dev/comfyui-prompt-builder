@@ -151,6 +151,15 @@ object PromptParts {
 
     /** 同梱の部品にユーザーの追加・編集・削除を重ねる */
     fun applyEdits(base: List<PartCategory>, edits: PartEdits): List<PartCategory> = base.map { c ->
+        // v3.1: 同梱から無くなったグループ（服装の「色」「素材」など）に自分で足した部品は、同じ名前の新しいグループとして残す
+        val known = c.groups.map { it.name }.toSet()
+        val orphans = edits.added.filter { it.categoryId == c.id && it.groupName !in known && it.id !in edits.deleted }
+            .groupBy { it.groupName }
+            .map { (name, list) ->
+                PartGroup(name, list.map { a ->
+                    if (a.categoryId == "outfit" && a.zone == null) slotForAdded(a.categoryId, a.groupName, a.ja, a.en).let { (z, l) -> a.copy(zone = z, layer = l) } else a
+                })
+            }
         c.copy(groups = c.groups.map { g ->
             val mine = edits.added.filter { it.categoryId == c.id && it.groupName == g.name }.map { a ->
                 if (a.categoryId == "outfit" && a.zone == null) slotForAdded(a.categoryId, a.groupName, a.ja, a.en).let { (z, l) -> a.copy(zone = z, layer = l) } else a
@@ -159,7 +168,7 @@ object PromptParts {
                 edits.edited[p.id]?.let { (ja, en) -> p.copy(ja = ja, en = en, edited = true) } ?: p
             } + mine.filter { it.id !in edits.deleted }
             g.copy(parts = parts)
-        })
+        } + orphans)
     }
 
     fun defaultSelection(cats: List<PartCategory>): Set<String> =
@@ -293,7 +302,7 @@ object PromptParts {
         if (q.isEmpty()) return emptyList()
         val words = q.split(Regex("\\s+"))
         return cats.flatMap { it.allParts }.filter { p ->
-            val hay = (p.ja + " " + p.en + " " + p.groupName + " " + (p.slot?.label ?: "")).lowercase()
+            val hay = (p.ja + " " + p.en + " " + p.groupName + " " + (p.slot?.label ?: "") + " " + (p.slot?.shortLabel ?: "")).lowercase()
             words.all { hay.contains(it) }
         }
     }

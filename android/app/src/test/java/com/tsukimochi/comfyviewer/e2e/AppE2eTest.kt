@@ -1,12 +1,15 @@
 package com.tsukimochi.comfyviewer.e2e
 
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.filter
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -318,11 +321,10 @@ class AppE2eTest : E2eBase() {
         compose.onNodeWithTag("partsGrid").performScrollToNode(hasText(ja))
         compose.onAllNodesWithText(ja).onFirst().performClick()
     }
-    /** 服の部位チップ（選んでいると ● が付く） */
-    private fun zone(z: Zone) {
+    /** 服の枠のボタン（v3.1: 頭/脚/小物/全身 と 上半身・下半身の各レイヤーが3行に並ぶ） */
+    private fun slotBtn(z: Zone, l: Layer? = null) {
         top()
-        val dot = compose.onAllNodesWithText(z.ja + " ●")
-        if (dot.fetchSemanticsNodes().isNotEmpty()) dot.onFirst().performClick() else compose.onAllNodesWithText(z.ja).onFirst().performClick()
+        compose.onNodeWithTag("slotBtn:" + OutfitSlot(z, l).key).performClick()
     }
 
     @Test fun t7_outfit_layers_style_mute_restore() {
@@ -348,19 +350,31 @@ class AppE2eTest : E2eBase() {
         val low = slotParts(Zone.LOWER, Layer.INNER).first()
         clickPart(low.ja)
         // 上半身アウター（レイヤーの箱をタップ）
-        zone(Zone.UPPER)
-        compose.onAllNodesWithText("アウター").onFirst().performClick()
+        slotBtn(Zone.UPPER, Layer.OUTER)
         compose.onNodeWithText("上半身・アウター をえらんでるよ").assertExists()
         val outer = slotParts(Zone.UPPER, Layer.OUTER).first()
         clickPart(outer.ja)
         val feet = slotParts(Zone.FEET, null).first()
-        zone(Zone.FEET)
+        slotBtn(Zone.FEET)
+        compose.onNodeWithText("脚 をえらんでるよ").assertExists()
         clickPart(feet.ja)
         assertTrue(vm.partSelection.containsAll(listOf(ui1[1].id, low.id, outer.id, feet.id)))
-        zone(Zone.UPPER)
-        compose.onAllNodesWithText("インナー").onFirst().performClick()
+        slotBtn(Zone.UPPER, Layer.INNER)
         top()
-        shot("v3_02_outfit_layers.png")
+        // v3.1: ボタンは3行（頭/脚/小物/全身 → 上半身の3レイヤー → 下半身の3レイヤー）で、400dp の画面からはみ出さず、背が高くならない
+        val sil = compose.onNodeWithTag("silhouette").getBoundsInRoot()
+        val keys = listOf(OutfitSlot(Zone.HEAD), OutfitSlot(Zone.FEET), OutfitSlot(Zone.ACCESSORY), OutfitSlot(Zone.FULL)) +
+            Layer.entries.map { OutfitSlot(Zone.UPPER, it) } + Layer.entries.map { OutfitSlot(Zone.LOWER, it) }
+        val b = keys.map { compose.onNodeWithTag("slotBtn:" + it.key).getBoundsInRoot() }
+        b.forEach { assertTrue("はみ出し $it", it.left.value >= 0f && it.right.value <= 400f) }
+        val rows = b.map { it.top.value.toInt() / 8 }.distinct().size
+        assertEquals("ボタンは3行", 3, rows)
+        println("E2E: slot buttons height ${b.maxOf { it.bottom.value } - b.minOf { it.top.value }}dp, from silhouette top ${b.maxOf { it.bottom.value } - sil.top.value}dp, rows tops ${b.map { it.top.value }.distinct()}")
+        assertTrue("背が高すぎ ${b.maxOf { it.bottom.value } - b.minOf { it.top.value }}", b.maxOf { it.bottom.value } - b.minOf { it.top.value } <= 140f)
+        // 選んでいる部品の名前と ● が出る
+        compose.onNodeWithTag("slotBtn:" + OutfitSlot(Zone.UPPER, Layer.INNER).key).assertTextContains(ui1[1].ja, substring = true)
+        compose.onNodeWithTag("slotBtn:" + OutfitSlot(Zone.UPPER, Layer.INNER).key).assertTextContains("●", substring = true)
+        shot("v31_01_outfit_compact.png")
 
         // 色・柄（下から出るシート）
         compose.onNodeWithText("🎨 「${ui1[1].ja}」の色・柄").performClick()
@@ -371,7 +385,7 @@ class AppE2eTest : E2eBase() {
         val st = StyleMod(color = "pink", tone = "pastel", pattern = "floral", material = "chiffon")
         assertEquals(st, pc.styles[ui1[1].id])
         compose.onNodeWithText("「${ui1[1].ja}」の色・柄・素材", useUnmergedTree = true).performScrollTo()
-        shot("v3_03_style_sheet.png")
+        shot("v31_02_style_sheet.png")
         compose.onNodeWithText("OK").performClick()
         val styledEn = OutfitMeta.applyStyle(ui1[1].en, st)
         assertTrue(styledEn, styledEn.contains("pastel pink floral chiffon"))
@@ -416,6 +430,68 @@ class AppE2eTest : E2eBase() {
         compose.onAllNodesWithText("選択中", substring = true).onFirst().performScrollTo().performClick()
         shot("v3_05_restored_from_image.png")
         compose.onNodeWithContentDescription("閉じる").performClick()
+    }
+
+    @Test fun t7b_style_sheet_new_colors_and_materials() {
+        online()
+        waitFor("部品読み込み") { pc.loaded }
+        ui { pc.switchTemplate(TemplateRepo.BUILTIN); pc.reset() }
+        waitFor("同梱") { pc.loaded && pc.templateId == TemplateRepo.BUILTIN }
+        // v3.1: 服装カテゴリに「色」「素材」グループはもう無い（部品ごとのシートで選ぶ）
+        assertTrue(outfit().groups.none { it.name == "色" || it.name == "素材" })
+        compose.onNodeWithText(" 部品").performClick()
+        // 検索欄のヒントは1行ぶんの短い文
+        compose.onNodeWithText("部品をさがす").assertExists()
+        compose.onNodeWithText("部品をさがす（日本語でも英語でも）").assertDoesNotExist()
+        tab("outfit")
+        slotBtn(Zone.UPPER, Layer.OUTER)
+        val jacket = slotParts(Zone.UPPER, Layer.OUTER).first()
+        clickPart(jacket.ja)
+        top()
+        compose.onNodeWithText("🎨 「${jacket.ja}」の色・柄").performClick()
+        // 新しい色・素材が全部出ていて、押すと StyleMod に入る
+        listOf("エメラルドグリーン", "セージグリーン", "ミントグリーン", "マスタード", "テラコッタ", "キャメル", "ミルクティーベージュ", "ボルドー", "チャコールグレー", "シャンパンゴールド", "シルバー").forEach {
+            compose.onAllNodesWithText(it).onLast().performScrollTo().assertExists()
+        }
+        listOf("ツイード", "リネン", "スエード", "チュール", "オーガンジー", "モヘア", "フリース", "リブニット", "カシミヤウール").forEach {
+            compose.onAllNodesWithText(it).onLast().performScrollTo().assertExists()
+        }
+        compose.onAllNodesWithText("ウェットルック").assertCountEquals(if (OutfitMeta.MATERIALS.any { it.id == "wet-look" }) 1 else 0)
+        compose.onAllNodesWithText("エメラルドグリーン").onLast().performScrollTo().performClick()
+        compose.onAllNodesWithText("ツイード").onLast().performScrollTo().performClick()
+        assertEquals(StyleMod(color = "emerald", material = "tweed"), pc.styles[jacket.id])
+        assertTrue(OutfitMeta.applyStyle(jacket.en, pc.styles[jacket.id]), OutfitMeta.applyStyle(jacket.en, pc.styles[jacket.id]).contains("emerald green tweed"))
+        compose.onAllNodesWithText("エメラルドグリーン").onLast().performScrollTo()
+        compose.onNodeWithText("「${jacket.ja}」の色・柄・素材", useUnmergedTree = true).performScrollTo()
+        shot("v31_03_style_sheet_colors.png")
+        compose.onAllNodesWithText("カシミヤウール").onLast().performScrollTo()
+        shot("v31_04_style_sheet_materials.png")
+        compose.onNodeWithText("OK").performClick()
+        compose.onNodeWithContentDescription("閉じる").performClick()
+    }
+
+    /** v3.1: 昔の保存（消えた「色」「素材」部品の ID が入っている）を開いても落ちない。残りの選択は生きている */
+    @Test fun t7c_saved_selection_with_removed_part_ids() {
+        online()
+        waitFor("部品読み込み") { pc.loaded }
+        val keep = slotParts(Zone.UPPER, Layer.INNER).first()
+        val stale = "outfit|色|くすみピンク"; val stale2 = "outfit|素材|しっかりしたデニム生地"
+        assertNull(pc.byId(stale)); assertNull(pc.byId(stale2))
+        val tiny = """{"categories":[{"id":"outfit","name_ja":"服装","multi":true,"groups":[{"name_ja":"私服","items":[{"ja":"白ブラウス","en":"a white blouse"}]}]}]}"""
+        ui { pc.importTemplateText(tiny, "tmp_v31.json") }
+        waitFor("別テンプレート") { pc.templateId != TemplateRepo.BUILTIN }
+        val tmpId = pc.templateId
+        // v3 のときの保存を、同梱テンプレートの途中経過として書き込む
+        pc.repo.saveSession(TemplateRepo.BUILTIN, com.tsukimochi.comfyviewer.data.PartsSession(
+            setOf(stale, stale2, keep.id), setOf(stale), mapOf(stale to StyleMod(color = "pink"), keep.id to StyleMod(color = "emerald", material = "tweed")), "soft smile"))
+        ui { pc.switchTemplate(TemplateRepo.BUILTIN) }
+        waitFor("同梱に戻る") { pc.templateId == TemplateRepo.BUILTIN && keep.id in pc.selected }
+        assertEquals(setOf(keep.id), pc.selected)
+        assertTrue(pc.disabled.isEmpty())
+        assertEquals(mapOf(keep.id to StyleMod(color = "emerald", material = "tweed")), pc.styles)
+        assertEquals("soft smile", pc.freeText)
+        assertTrue(pc.assembled().contains("emerald green tweed"))
+        ui { pc.deleteTemplate(tmpId); pc.reset() }
     }
 
     @Test fun t8_templates_and_thumbnail_import() {

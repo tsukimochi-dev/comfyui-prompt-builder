@@ -131,7 +131,7 @@ class V3Test {
         assertTrue("blouse" in cands || "a blouse" in cands)
         assertEquals(st, mod)
         assertNull(OutfitMeta.peelStyle("a blouse"))
-        assertEquals(18, OutfitMeta.COLORS.size); assertEquals(5, OutfitMeta.TONES.size)
+        assertEquals(29, OutfitMeta.COLORS.size); assertEquals(5, OutfitMeta.TONES.size)
     }
 
     @Test fun reverseLookupRestoresPartsStylesAndLeftovers() {

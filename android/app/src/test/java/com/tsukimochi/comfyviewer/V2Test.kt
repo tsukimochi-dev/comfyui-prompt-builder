@@ -90,8 +90,8 @@ class PromptPartsTest {
 
     @Test fun loadsBundledParts() {
         assertEquals(15, cats.size)
-        // 同梱 1432 ＋ 服の部位×レイヤー部品（重複は除く）
-        assertEquals(1500, cats.sumOf { it.allParts.size })
+        // v3.1: 同梱 1363（服装の「色」「素材」グループ69個を外した）＋ 服の部位×レイヤー部品（重複は除く）
+        assertEquals(1431, cats.sumOf { it.allParts.size })
         assertEquals(cats.sumOf { it.allParts.size }, cats.flatMap { it.allParts }.map { it.id }.toSet().size) // ID は重複しない
         assertFalse(cats.first { it.id == "pose" }.multi)
         assertTrue(cats.first { it.id == "gesture" }.multi)
