@@ -18,6 +18,8 @@ import com.tsukimochi.comfyviewer.core.PartCategory
 import com.tsukimochi.comfyviewer.core.PartEdits
 import com.tsukimochi.comfyviewer.core.PersonMeta
 import com.tsukimochi.comfyviewer.core.PersonSlot
+import com.tsukimochi.comfyviewer.core.PoseMode
+import com.tsukimochi.comfyviewer.core.PoseSlot
 import com.tsukimochi.comfyviewer.core.SlotMarker
 import com.tsukimochi.comfyviewer.core.PromptParts
 import com.tsukimochi.comfyviewer.core.StyleMod
@@ -52,6 +54,8 @@ data class ThumbGenConfig(
     val slot: OutfitSlot? = null,
     /** v3.2: 人物だけ：この枠（髪型・表情など）の部品だけ。null = 人物ぜんぶ */
     val personSlot: com.tsukimochi.comfyviewer.core.PersonSlot? = null,
+    /** v3.3: ポーズだけ：この枠の部品だけ */
+    val poseSlot: com.tsukimochi.comfyviewer.core.PoseSlot? = null,
     val style: ThumbStyle = ThumbStyle.MANNEQUIN,
     /** 3 / 5 / 10 / 0=すべて */
     val count: Int = 3,
@@ -111,6 +115,9 @@ class PartsController(
 
     var view by mutableStateOf(PartView.entries.getOrElse(host.prefs.getInt("parts_view", 0)) { PartView.CHIP }); private set
     var thumbStyle by mutableStateOf(ThumbStyle.of(host.prefs.getString("thumb_style", "mannequin"))); private set
+    /** v3.3: ポーズタブ かんたん / くわしく（画面の見せ方だけ。プロンプトは選んだ部品で決まる） */
+    var poseMode by mutableStateOf(PoseMode.of(host.prefs.getString("pose_mode", null))); private set
+    fun updatePoseMode(m: PoseMode) { poseMode = m; host.prefs.edit().putString("pose_mode", m.id).apply() }
     /** サムネが増えた・消えたら +1（画面の作り直し用） */
     var thumbsVersion by mutableStateOf(0); private set
 
@@ -229,6 +236,10 @@ class PartsController(
     fun outfitPart(slot: OutfitSlot): List<Part> = selectedParts().filter { it.categoryId == "outfit" && OutfitSlot.of(it) == slot }
     /** v3.2: 人物の枠で選んでいる部品 */
     fun personPart(slot: PersonSlot): List<Part> = selectedParts().filter { it.personSlot == slot }
+    /** v3.3: ポーズの枠で選んでいる部品 */
+    fun posePart(slot: PoseSlot): List<Part> = selectedParts().filter { it.poseSlot == slot }
+    /** v3.3: くわしくの部品があって、全身ポーズがプロンプトに入らない状態か */
+    fun wholePoseOverridden(): Boolean = com.tsukimochi.comfyviewer.core.PoseMeta.wholeOverridden(selectedParts().filter { it.id !in disabled })
     /** 枠ボタンの印（◯ / 色の ● / なし） */
     fun markerOf(chosen: List<Part>): SlotMarker = PersonMeta.marker(chosen, styles)
 
@@ -348,6 +359,7 @@ class PartsController(
             p.aspect == null && p.en.isNotBlank() &&
                 (c.slot == null || p.categoryId != "outfit" || OutfitSlot.of(p) == c.slot) &&
                 (c.personSlot == null || p.personSlot == c.personSlot) &&
+                (c.poseSlot == null || p.poseSlot == c.poseSlot) &&
                 (!c.onlyMissing || !thumbs.has(c.style, p.ja))
         }
         return if (c.count > 0) all.take(c.count) else all

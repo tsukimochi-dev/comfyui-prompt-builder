@@ -66,6 +66,9 @@ import com.tsukimochi.comfyviewer.core.PartCategory
 import com.tsukimochi.comfyviewer.core.PersonMeta
 import com.tsukimochi.comfyviewer.core.PersonRow
 import com.tsukimochi.comfyviewer.core.PersonSlot
+import com.tsukimochi.comfyviewer.core.PoseMeta
+import com.tsukimochi.comfyviewer.core.PoseMode
+import com.tsukimochi.comfyviewer.core.PoseSlot
 import com.tsukimochi.comfyviewer.core.SlotMarker
 import com.tsukimochi.comfyviewer.core.PromptParts
 import com.tsukimochi.comfyviewer.core.StyleMod
@@ -100,6 +103,9 @@ fun PartsPicker(vm: AppViewModel, onClose: () -> Unit) {
     // v3.2: 人物タブの枠（髪型・前髪・髪色 / 顔立ち・目・表情・視線・メイク / 年齢・体型・肌・雰囲気）
     var personSlotId by rememberSaveable { mutableStateOf(PersonSlot.HAIRSTYLE.id) }
     val pslot = PersonSlot.of(personSlotId) ?: PersonSlot.HAIRSTYLE
+    // v3.3: ポーズタブの枠（かんたん: 全身ポーズ・動作 / くわしく: 姿勢・動作・頭・首・右腕・左腕・脚）
+    var poseSlotId by rememberSaveable { mutableStateOf(if (pc.poseMode == PoseMode.SIMPLE) PoseSlot.WHOLE.id else PoseSlot.POSTURE.id) }
+    val poseSlot = (PoseSlot.of(poseSlotId) ?: PoseSlot.WHOLE).let { s -> if (s.inMode(pc.poseMode)) s else PoseSlot.rows(pc.poseMode)[0][0] }
     val focusManager = LocalFocusManager.current
     val gridState = rememberLazyGridState()
     // v3.2: 選んだ部品へのジャンプ（タブを切り替えて、その部品まで縦にスクロールして少し光らせる）
@@ -108,7 +114,7 @@ fun PartsPicker(vm: AppViewModel, onClose: () -> Unit) {
     val itemIndex = remember { HashMap<String, Int>() } // 部品 ID → グリッドの何番目の item にいるか
     val chipY = remember { HashMap<String, Int>() }      // チップ表示：選んでいる部品の、グループの中での縦位置（px）
     val jumpMargin = with(LocalDensity.current) { 48.dp.roundToPx() }
-    LaunchedEffect(tab, query, zoneId, layerId, personSlotId) { if (jumpTo == null) gridState.scrollToItem(0) }
+    LaunchedEffect(tab, query, zoneId, layerId, personSlotId, poseSlot) { if (jumpTo == null) gridState.scrollToItem(0) }
     LaunchedEffect(jumpTo) {
         val id = jumpTo ?: return@LaunchedEffect
         var idx: Int? = null
@@ -144,6 +150,7 @@ fun PartsPicker(vm: AppViewModel, onClose: () -> Unit) {
         if (i >= 0) tab = i + 1
         p.slot?.let { s -> zoneId = s.zone.id; s.layer?.let { layerId = it.id } }
         p.personSlot?.let { personSlotId = it.id }
+        p.poseSlot?.let { ps -> pc.updatePoseMode(PoseMeta.modeFor(ps, pc.poseMode)); poseSlotId = ps.id }
         jumpTo = p.id
     }
 
@@ -231,15 +238,38 @@ fun PartsPicker(vm: AppViewModel, onClose: () -> Unit) {
                             cur != null -> {
                                 full("head") {
                                     CategoryHeader(cur, onRandom = {
-                                        if (cur.id == PersonMeta.PERSON) pc.random(cur.id) { it.personSlot == pslot } else pc.random(cur.id)
+                                        when (cur.id) {
+                                            PersonMeta.PERSON -> pc.random(cur.id) { it.personSlot == pslot }
+                                            PoseMeta.POSE -> pc.random(cur.id) { it.poseSlot == poseSlot }
+                                            else -> pc.random(cur.id)
+                                        }
                                     }, onGen = {
                                         genConfig = ThumbGenConfig(cur.id, slot = if (cur.id == "outfit") slot else null,
-                                            personSlot = if (cur.id == PersonMeta.PERSON) pslot else null, style = pc.thumbStyle)
+                                            personSlot = if (cur.id == PersonMeta.PERSON) pslot else null,
+                                            poseSlot = if (cur.id == PoseMeta.POSE) poseSlot else null, style = pc.thumbStyle)
                                     })
                                 }
                                 // v3.2: このタブで選んでいる部品を上に出す（タップでその部品へ）
                                 full("cursel") { CurrentSelStrip(cur.allParts.filter { it.id in sel }, pc, onTap = jump) }
-                                if (cur.id == PersonMeta.PERSON) {
+                                if (cur.id == PoseMeta.POSE) {
+                                    full("pose") {
+                                        PosePanel(vm, poseSlot, onSlot = { poseSlotId = it.id }, onMode = { m ->
+                                            pc.updatePoseMode(m); poseSlotId = PoseSlot.rows(m)[0][0].id
+                                        })
+                                    }
+                                    val inSlot = cur.groups.map { g -> g.name to g.parts.filter { it.poseSlot == poseSlot } }.filter { it.second.isNotEmpty() }
+                                    if (inSlot.isEmpty()) full("empty") {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text("この枠の部品はまだないよ", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                                            TextButton(onClick = { editing = PartEditTarget(null, cur.id, poseSlot.group) }, contentPadding = SmallPad) { Text("＋追加") }
+                                        }
+                                    }
+                                    inSlot.forEach { (gname, list) ->
+                                        val label = if (PoseMeta.slotOf(gname, "", "") == poseSlot) gname else "${poseSlot.ja}（$gname から）"
+                                        full("g-$gname") { GroupHeader(label, list.size) { editing = PartEditTarget(null, cur.id, PoseMeta.addGroupFor(poseSlot, gname)) } }
+                                        partsBlock("p-$gname", list)
+                                    }
+                                } else if (cur.id == PersonMeta.PERSON) {
                                     full("person") {
                                         PersonPanel(vm, pslot, onSlot = { personSlotId = it.id }, onStyle = { styleTarget = it })
                                     }
@@ -292,7 +322,8 @@ fun PartsPicker(vm: AppViewModel, onClose: () -> Unit) {
             }
 
             // ---- 重ねて出すもの ----
-            styleTarget?.let { p -> StyleSheet(p, pc.styles[p.id], colorOnly = p.categoryId != "outfit", onChange = { pc.setStyle(p, it) }, onClose = { styleTarget = null }) }
+            styleTarget?.let { p -> StyleSheet(p, pc.styles[p.id], colorOnly = p.categoryId != "outfit", skin = p.personSlot == PersonSlot.SKIN,
+                onChange = { pc.setStyle(p, it) }, onClose = { styleTarget = null }) }
             genConfig?.let { c -> ThumbGenPanel(vm, c, onChange = { genConfig = it }, onClose = { genConfig = null }) }
         }
     }
@@ -320,6 +351,7 @@ private fun CategoryHeader(c: PartCategory, onRandom: () -> Unit, onGen: () -> U
             when {
                 c.id == "outfit" -> "服装: 上半身・下半身はレイヤーごとに1つ（選び直すと入れ替わる）"
                 c.id == PersonMeta.PERSON -> "人物: 髪・顔・体の枠を選んでから部品を選んでね（🎲は今の枠だけ）"
+                c.id == PoseMeta.POSE -> "ポーズ: 枠を選んでから部品を選んでね。動作は全身ポーズにも重ねられるよ（🎲は今の枠だけ）"
                 !c.multi -> "${c.nameJa}: 1つだけ選べるよ（選び直すと入れ替わる）"
                 else -> "${c.nameJa}: いくつでも選べるよ"
             },
@@ -411,7 +443,7 @@ private fun SelectedPanel(vm: AppViewModel, onStyle: (Part) -> Unit, onJump: (Pa
                 Column(Modifier.weight(1f).alpha(if (on) 1f else 0.5f)) {
                     Text(p.ja + (pc.styles[p.id]?.let { "（${it.labelJa()}）" } ?: ""), style = MaterialTheme.typography.bodyMedium,
                         textDecoration = if (on) null else TextDecoration.LineThrough)
-                    Text((catName[p.categoryId] ?: p.categoryId) + " › " + (p.slot?.label ?: p.personSlot?.label ?: p.groupName) + if (on) "" else "・OFF", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+                    Text((catName[p.categoryId] ?: p.categoryId) + " › " + (p.slot?.label ?: p.personSlot?.label ?: p.poseSlot?.ja ?: p.groupName) + if (on) "" else "・OFF", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
                 }
                 if (PersonMeta.styleable(p)) TextButton(onClick = { onStyle(p) }, contentPadding = SmallPad) { Text("🎨") }
                 IconButton(onClick = { pc.toggle(p) }) { Icon(Icons.Filled.Clear, "外す") }
@@ -527,19 +559,59 @@ private fun PersonPanel(vm: AppViewModel, slot: PersonSlot, onSlot: (PersonSlot)
             }
         }
         // 髪の色・瞳の色は部品ごとの色シートで（髪色の枠からも、選んでいる髪型に色を付けられる）
+        // v3.3: 髪色の枠には 🎨 を出さない（髪色の部品が色そのもの）。肌は肌の色パレット
         val colorFor = when (slot) {
-            PersonSlot.HAIRSTYLE, PersonSlot.BANGS, PersonSlot.HAIR_COLOR -> PersonSlot.HAIRSTYLE
+            PersonSlot.HAIRSTYLE, PersonSlot.BANGS -> PersonSlot.HAIRSTYLE
             PersonSlot.EYES -> PersonSlot.EYES
+            PersonSlot.SKIN -> PersonSlot.SKIN
             else -> null
         }
         if (colorFor != null) {
             val target = pc.personPart(colorFor).lastOrNull()
             if (target != null) OutlinedButton(onClick = { onStyle(target) }, contentPadding = SmallPad, modifier = Modifier.fillMaxWidth().testTag("personColor")) {
-                Text((if (colorFor == PersonSlot.EYES) "🎨 瞳の色（「${target.ja}」）" else "🎨 髪の色（「${target.ja}」）") +
+                Text((when (colorFor) { PersonSlot.EYES -> "🎨 瞳の色（「${target.ja}」）"; PersonSlot.SKIN -> "🎨 肌の色（「${target.ja}」）"; else -> "🎨 髪の色（「${target.ja}」）" }) +
                     (pc.styles[target.id]?.let { "：${it.labelJa()}" } ?: ""), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            } else Text(if (colorFor == PersonSlot.EYES) "目を選ぶと、🎨で瞳の色も付けられるよ" else "髪型を選ぶと、🎨で好きな髪の色にもできるよ",
+            } else Text(when (colorFor) {
+                PersonSlot.EYES -> "目を選ぶと、🎨で瞳の色も付けられるよ"
+                PersonSlot.SKIN -> "肌の部品を選ぶと、🎨で肌の色（人の肌色・人じゃない色）を選べるよ。「肌の色だけ」もあるよ"
+                else -> "髪型を選ぶと、🎨で好きな髪の色にもできるよ"
+            },
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
         }
+    }
+}
+
+// ---------------- v3.3: ポーズ（かんたん / くわしく） ----------------
+
+@Composable
+private fun PosePanel(vm: AppViewModel, slot: PoseSlot, onSlot: (PoseSlot) -> Unit, onMode: (PoseMode) -> Unit) {
+    val pc = vm.pc
+    val mode = pc.poseMode
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.testTag("posePanel")) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            PoseMode.entries.forEach { m ->
+                FilterChip(selected = mode == m, onClick = { onMode(m) }, label = { Text(m.ja) }, modifier = Modifier.testTag("poseMode:" + m.id))
+            }
+            Text(if (mode == PoseMode.SIMPLE) "全身ポーズを1つ（＋動作）" else "姿勢・頭・腕・脚を組み合わせる",
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, maxLines = 2)
+        }
+        Text("${slot.ja} をえらんでるよ" + if (slot.single) "（1つだけ）" else "（いくつでも）",
+            style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        PoseSlot.rows(mode).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                row.forEach { s ->
+                    val ch = pc.posePart(s)
+                    SlotButton(s.ja, ch, slot == s, SlotMarker.None, "mk:pose-" + s.id, Modifier.weight(1f).testTag("poseSlotBtn:" + s.id)) { onSlot(s) }
+                }
+            }
+        }
+        // 決まりごとの説明だけ（止めたり警告したりはしない）
+        val whole = pc.posePart(PoseSlot.WHOLE).lastOrNull()
+        if (whole != null && pc.wholePoseOverridden()) Text(
+            "くわしくの部品（姿勢・頭・腕・脚）があるので、全身ポーズ「${whole.ja}」より優先するよ（全身ポーズは今はプロンプトに入らない・外すと戻る）",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.testTag("poseOverride"))
+        else if (mode == PoseMode.SIMPLE && pc.posePart(PoseSlot.ACTION).isNotEmpty() && whole != null) Text(
+            "全身ポーズに動作を重ねてるよ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
     }
 }
 
@@ -554,7 +626,8 @@ private fun CurrentSelStrip(list: List<Part>, pc: PartsController, onTap: (Part)
         if (list.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             list.forEach { p ->
                 val on = p.id !in pc.disabled
-                val where = p.slot?.shortLabel ?: p.personSlot?.ja
+                val where = p.slot?.shortLabel ?: p.personSlot?.ja ?: p.poseSlot?.ja
+                val overridden = p.poseSlot == PoseSlot.WHOLE && pc.wholePoseOverridden()
                 Row(verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(cs.surface).border(1.dp, cs.secondary, RoundedCornerShape(12.dp))
                         .alpha(if (on) 1f else 0.5f)) {
@@ -562,7 +635,8 @@ private fun CurrentSelStrip(list: List<Part>, pc: PartsController, onTap: (Part)
                         modifier = Modifier.clickable { onTap(p) }.padding(start = 8.dp, top = 3.dp, bottom = 3.dp).testTag("curSel:" + p.ja)) {
                         if (where != null) Text("$where ", style = MaterialTheme.typography.labelSmall, color = cs.primary)
                         Text(p.ja, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 160.dp),
-                            textDecoration = if (on) null else TextDecoration.LineThrough)
+                            textDecoration = if (on && !overridden) null else TextDecoration.LineThrough)
+                        if (overridden) Text("（くわしく優先）", style = MaterialTheme.typography.labelSmall, color = cs.outline)
                         pc.styles[p.id]?.color?.let { OutfitMeta.color(it) }?.let { c ->
                             Box(Modifier.padding(start = 3.dp).size(9.dp).clip(CircleShape).background(Color(c.argb ?: 0xFF888888)).border(1.dp, cs.outline, CircleShape))
                         }
@@ -632,7 +706,7 @@ private fun Silhouette(active: Zone, filled: Set<Zone>, onZone: (Zone) -> Unit, 
 // ---------------- 色・トーン・柄・透け感・素材（下から出るシート） ----------------
 
 @Composable
-private fun StyleSheet(p: Part, current: StyleMod?, colorOnly: Boolean = false, onChange: (StyleMod?) -> Unit, onClose: () -> Unit) {
+private fun StyleSheet(p: Part, current: StyleMod?, colorOnly: Boolean = false, skin: Boolean = false, onChange: (StyleMod?) -> Unit, onClose: () -> Unit) {
     val s = current ?: StyleMod()
     BoxWithConstraints(Modifier.fillMaxSize().background(Color(0x88000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)) {
         // v3.1: 色・素材が増えたので、画面の高さの85%まで伸ばす（それ以上は中でスクロール）
@@ -643,10 +717,15 @@ private fun StyleSheet(p: Part, current: StyleMod?, colorOnly: Boolean = false, 
         ) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.align(Alignment.CenterHorizontally).size(width = 36.dp, height = 4.dp).clip(CircleShape).background(MaterialTheme.colorScheme.outline))
-                Text(if (colorOnly) "「${p.ja}」の色" else "「${p.ja}」の色・柄・素材", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(OutfitMeta.applyStyle(p.en, s), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                Text("色", style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(if (skin) "「${p.ja}」の肌の色" else if (colorOnly) "「${p.ja}」の色" else "「${p.ja}」の色・柄・素材", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(PersonMeta.phrase(p, s), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                if (skin) {
+                    // v3.3: 肌は服・髪とは別のパレット（人の肌色 ＋ 人じゃない色）
+                    SwatchRow("人の肌色", PersonMeta.SKIN_HUMAN, s.color) { onChange(StyleMod(color = it)) }
+                    SwatchRow("人じゃない色（ファンタジー）", PersonMeta.SKIN_OTHER, s.color) { onChange(StyleMod(color = it)) }
+                }
+                if (!skin) Text("色", style = MaterialTheme.typography.labelLarge)
+                if (!skin) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     OutfitMeta.COLORS.forEach { c ->
                         val on = s.color == c.id
                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(64.dp).clip(RoundedCornerShape(6.dp))
@@ -657,7 +736,7 @@ private fun StyleSheet(p: Part, current: StyleMod?, colorOnly: Boolean = false, 
                         }
                     }
                 }
-                StyleRow("トーン", OutfitMeta.TONES, s.tone) { onChange(s.copy(tone = it)) }
+                if (!skin) StyleRow("トーン", OutfitMeta.TONES, s.tone) { onChange(s.copy(tone = it)) }
                 if (!colorOnly) {
                     StyleRow("柄", OutfitMeta.PATTERNS, s.pattern) { onChange(s.copy(pattern = it)) }
                     StyleRow("透け感", OutfitMeta.SHEERS, s.sheer) { onChange(s.copy(sheer = it)) }
@@ -668,6 +747,23 @@ private fun StyleSheet(p: Part, current: StyleMod?, colorOnly: Boolean = false, 
                     Spacer(Modifier.weight(1f))
                     Button(onClick = onClose) { Text("OK") }
                 }
+            }
+        }
+    }
+}
+
+/** 色見本の丸を並べる（肌の色） */
+@Composable
+private fun SwatchRow(title: String, options: List<StyleOption>, current: String?, onPick: (String?) -> Unit) {
+    Text(title, style = MaterialTheme.typography.labelLarge)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        options.forEach { c ->
+            val on = current == c.id
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(64.dp).clip(RoundedCornerShape(6.dp))
+                .clickable { onPick(if (on) null else c.id) }.padding(2.dp).testTag("swatch:" + c.id)) {
+                Box(Modifier.size(28.dp).clip(CircleShape).background(Color(c.argb ?: 0xFF888888))
+                    .border(if (on) 3.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape))
+                Text(c.ja, fontSize = 9.sp, lineHeight = 10.sp, maxLines = 3, textAlign = androidx.compose.ui.text.style.TextAlign.Center, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -694,7 +790,7 @@ private fun PartEditDialog(t: PartEditTarget, vm: AppViewModel, onDismiss: () ->
         title = { Text(if (t.part == null) "部品を追加" else "部品を直す") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("$catName › ${t.group}" + ((t.part?.slot?.label ?: t.part?.personSlot?.label)?.let { "（$it）" } ?: ""), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Text("$catName › ${t.group}" + ((t.part?.slot?.label ?: t.part?.personSlot?.label ?: t.part?.poseSlot?.ja)?.let { "（$it）" } ?: ""), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 OutlinedTextField(ja, { ja = it }, label = { Text("日本語（えらぶときの名前）") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(en, { en = it }, label = { Text("英語（そのままプロンプトに入る）") }, minLines = 2, maxLines = 5, modifier = Modifier.fillMaxWidth())
                 t.part?.aspect?.let { Text("縦横比 $it の部品（サイズを決める）", style = MaterialTheme.typography.bodySmall) }
@@ -791,6 +887,10 @@ private fun ThumbGenPanel(vm: AppViewModel, c: ThumbGenConfig, onChange: (ThumbG
                         FilterChip(selected = c.slot == null, onClick = { onChange(c.copy(slot = null)) }, label = { Text("服装ぜんぶ") }, enabled = !g.running)
                         OutfitSlot.ALL.forEach { s -> FilterChip(selected = c.slot == s, onClick = { onChange(c.copy(slot = s)) }, label = { Text(s.shortLabel) }, enabled = !g.running) }
                     }
+                    if (c.categoryId == PoseMeta.POSE) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = c.poseSlot == null, onClick = { onChange(c.copy(poseSlot = null)) }, label = { Text("ポーズぜんぶ") }, enabled = !g.running)
+                        PoseSlot.entries.forEach { s -> FilterChip(selected = c.poseSlot == s, onClick = { onChange(c.copy(poseSlot = s)) }, label = { Text(s.ja) }, enabled = !g.running) }
+                    }
                     if (c.categoryId == PersonMeta.PERSON) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FilterChip(selected = c.personSlot == null, onClick = { onChange(c.copy(personSlot = null)) }, label = { Text("人物ぜんぶ") }, enabled = !g.running)
                         PersonSlot.entries.forEach { s -> FilterChip(selected = c.personSlot == s, onClick = { onChange(c.copy(personSlot = s)) }, label = { Text(s.ja) }, enabled = !g.running) }
@@ -819,7 +919,9 @@ private fun ThumbGenPanel(vm: AppViewModel, c: ThumbGenConfig, onChange: (ThumbG
                 bases.forEach { (key, sample, n) ->
                     val def = OutfitMeta.thumbBase(PersonMeta.thumbCategory(sample), sample.zone, sample.layer, c.style)
                     val curText = pc.baseOverrides[key] ?: def
-                    val label = (sample.slot?.label ?: (if (PersonMeta.thumbCategory(sample) == PersonMeta.EXPRESSION) "人物・表情と視線" else null) ?: (cat?.nameJa ?: sample.categoryId)) + "（${n}件）"
+                    val label = (sample.slot?.label ?: (when (PersonMeta.thumbCategory(sample)) {
+                        PersonMeta.EXPRESSION -> "人物・表情と視線"; "pose_upper" -> "ポーズ・頭と腕"; else -> null
+                    }) ?: (cat?.nameJa ?: sample.categoryId)) + "（${n}件）"
                     OutlinedTextField(curText, { pc.setBaseOverride(key, if (it == def) null else it) }, label = { Text(label) }, minLines = 2, maxLines = 5,
                         enabled = !g.running, modifier = Modifier.fillMaxWidth().testTag("base:$key"),
                         trailingIcon = if (pc.baseOverrides.containsKey(key)) ({ IconButton(onClick = { pc.setBaseOverride(key, null) }) { Text("↺") } }) else null)

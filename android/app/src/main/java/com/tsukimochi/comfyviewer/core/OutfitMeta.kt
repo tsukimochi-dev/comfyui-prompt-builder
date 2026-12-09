@@ -106,7 +106,8 @@ object OutfitMeta {
     val SHEERS get() = OutfitData.SHEERS
     val MATERIALS get() = OutfitData.MATERIALS
 
-    fun color(id: String) = COLORS.firstOrNull { it.id == id }
+    /** 服・髪の色。v3.3: 肌の色（skin-…）もここで引ける（印・ラベル用） */
+    fun color(id: String) = COLORS.firstOrNull { it.id == id } ?: PersonMeta.skinColor(id)
     fun tone(id: String) = TONES.firstOrNull { it.id == id }
     fun pattern(id: String) = PATTERNS.firstOrNull { it.id == id }
     fun sheer(id: String) = SHEERS.firstOrNull { it.id == id }
@@ -252,6 +253,8 @@ object OutfitMeta {
             // ポーズ・仕草は人ではなく 3D マネキンで形だけ見せる
             "pose" -> return "a simple articulated gray 3D artist mannequin figure, {part}, full body view from head to toe, $STUDIO, clear joint lines and silhouette"
             "gesture" -> return "a simple articulated gray 3D artist mannequin figure, {part}, upper body view, $STUDIO, clear joint lines"
+            // v3.3: ポーズの 頭・首・腕 は上半身のマネキンで
+            "pose_upper" -> return "a simple articulated gray 3D artist mannequin figure, {part}, upper body view from the waist up, $STUDIO, clear joint lines"
             "location" -> return "wide scenic photograph of {part}, no people, empty scene, natural lighting"
             "season" -> return "scenic outdoor landscape of a quiet Japanese town street and open sky, {part}, no people, atmospheric weather and season reference photo"
             "expression" -> return "close-up face portrait of an adult Japanese woman, {part}, $STUDIO"

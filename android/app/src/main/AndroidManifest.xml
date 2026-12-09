@@ -2,9 +2,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- ネットワークだけ。ストレージ系の権限は一切要求しない（画像はアプリ内に閉じる） -->
+    <!-- 画像は基本アプリ内に閉じる。v3.3: 長押しの「ダウンロード」で自分で保存したときだけ
+         Download/ComfyViewer（.nomedia 付き・ギャラリーに出さない）に置く。
+         Android 10 以上は権限なし（MediaStore Downloads）。Android 8〜9 だけ書き込み権限を使う -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 
     <application
         android:allowBackup="false"
@@ -27,5 +30,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- v3.3: 長押しの「コピー」用（クリップボードに content:// で渡す） -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 </manifest>

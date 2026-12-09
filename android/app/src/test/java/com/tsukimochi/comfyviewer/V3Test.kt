@@ -264,7 +264,9 @@ class PublicSafeDataTest {
     private val text = File("src/main/assets/prompt_parts.json").readText().lowercase()
     @Test fun bundledPartsAreAllAges() {
         val banned = listOf("lingerie", "panties", "thong", "garter", "bikini", "swimsuit", "monokini", "bra ", " bra,", "babydoll",
-            "wet-look", "nipple", "cleavage", "ランジェリー", "ショーツ", "ビキニ", "水着", "ベビードール", "ガーター", "寝室", "ベッド")
+            "wet-look", "nipple", "cleavage", "ランジェリー", "ショーツ", "ビキニ", "水着", "ベビードール", "ガーター", "寝室", "ベッド",
+            // v3.3: 寝そべり系のポーズも公開版には入れない
+            "lying", "reclining", "寝転", "横になって", "仰向け", "うつ伏せ", "うつぶせ")
         val hits = banned.filter { text.contains(it) }
         assertTrue("きわどい語が残ってるよ: $hits", hits.isEmpty())
     }

@@ -27,6 +27,8 @@ data class Part(
     val slot: OutfitSlot? get() = if (categoryId == "outfit") OutfitSlot.of(this) else null
     /** v3.2: 人物だけ：髪・顔・体の枠 */
     val personSlot: PersonSlot? get() = if (categoryId == PersonMeta.PERSON) PersonMeta.slotOf(groupName, ja, en) else null
+    /** v3.3: ポーズだけ：全身ポーズ・姿勢・動作・頭・首・腕・脚の枠 */
+    val poseSlot: PoseSlot? get() = if (categoryId == PoseMeta.POSE && aspect == null) PoseMeta.slotOf(groupName, ja, en) else null
 }
 
 data class PartGroup(val name: String, val parts: List<Part>)
@@ -194,6 +196,10 @@ object PromptParts {
         if (part.aspect != null) {
             val aspectIds = cats.flatMap { it.allParts }.filter { it.aspect != null }.map { it.id }.toSet()
             s = s - aspectIds
+        } else if (cat != null && part.poseSlot != null) {
+            // v3.3: ポーズは枠ごと（動作だけいくつでも。全身ポーズと動作は重ねられる）
+            val ps = part.poseSlot!!
+            if (ps.single) s = s - cat.allParts.filter { it.poseSlot == ps }.map { it.id }.toSet()
         } else if (cat != null && !cat.multi) {
             s = s - cat.allParts.filter { it.aspect == null }.map { it.id }.toSet()
         } else if (cat != null && part.categoryId == "outfit" && part.zone?.hasLayers == true) {
@@ -226,9 +232,10 @@ object PromptParts {
             var catParts = cat.allParts.filter { it.id in selected && it.id !in disabled && it.aspect == null }
             if (catParts.isEmpty()) continue
             if (cat.id == "outfit") catParts = catParts.sortedBy { OutfitMeta.sortOrder(it) } // 安定ソート
+            if (cat.id == PoseMeta.POSE) catParts = PoseMeta.forPrompt(catParts) // v3.3: 姿勢 → 全身 → 動作 → 頭 → 腕 → 脚（くわしく優先）
             var wearingAdded = false
             for (p in catParts) {
-                var phrase = OutfitMeta.applyStyle(p.en, if (PersonMeta.styleable(p)) styles[p.id] else null)
+                var phrase = PersonMeta.phrase(p, styles[p.id])
                 if (phrase.isEmpty()) continue
                 if (cat.id == "outfit" && !wearingAdded) {
                     if (!Regex("^wearing\\b", RegexOption.IGNORE_CASE).containsMatchIn(phrase) && p.zone != Zone.ACCESSORY) phrase = "wearing $phrase"
@@ -257,13 +264,15 @@ object PromptParts {
         val all = cats.flatMap { it.allParts }.filter { it.aspect == null }
         val byEn = LinkedHashMap<String, Part>()
         all.forEach { p -> norm(p.en).takeIf { it.isNotEmpty() }?.let { k -> byEn.putIfAbsent(k, p) } }
-        val maxTok = all.maxOfOrNull { it.en.count { ch -> ch == ',' } + 1 } ?: 1
+        val maxTok = (all.maxOfOrNull { it.en.count { ch -> ch == ',' } + 1 } ?: 1) + 1 // v3.3: 肌の色「, blue skin」の分
+        val skinByEn = all.filter { it.personSlot == PersonSlot.SKIN }.associateBy { norm(it.en) }
         val tokens = prompt.split(Regex(",\\s*|\\n+")).map { it.trim() }.filter { it.isNotEmpty() }.map { t ->
             Regex("^\\((.+):(\\d+(?:\\.\\d+)?)\\)$").find(t)?.groupValues?.get(1)?.trim() ?: t
         }
         fun match(phrase: String): Pair<Part, StyleMod?>? {
             val n = norm(phrase)
             byEn[n]?.let { return it to null }
+            PersonMeta.peelSkin(n)?.let { (rest, color) -> skinByEn[norm(rest)]?.let { return it to StyleMod(color = color) } }
             val noWear = n.removePrefix("wearing ").trim()
             if (noWear != n) byEn[noWear]?.let { return it to null }
             val peeled = OutfitMeta.peelStyle(noWear) ?: return null

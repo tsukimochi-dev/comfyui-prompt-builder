@@ -45,6 +45,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -352,6 +353,41 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 syncing = false
             }
         }
+    }
+
+    // ---------- v3.3: 長押しメニュー（コピー / ダウンロード） ----------
+
+    /** クリップボードに原寸をコピー（アプリのキャッシュ経由の content://） */
+    fun copyImage(opened: CachedImage) {
+        val img = store.find(opened.key) ?: opened
+        val f = store.fileOf(img)
+        if (!img.hasFull || !f.exists()) { toast = "原寸を取ってからコピーしてね"; return }
+        viewModelScope.launch {
+            toast = try {
+                withContext(kotlinx.coroutines.Dispatchers.IO) { com.tsukimochi.comfyviewer.data.ImageExport.copyToClipboard(getApplication(), f, img.filename) }
+                "画像をコピーしたよ"
+            } catch (e: CancellationException) { throw e
+            } catch (e: Throwable) { "コピーできなかったよ: ${e.message ?: e.javaClass.simpleName}" }
+        }
+    }
+
+    /** Download/ComfyViewer に保存（.nomedia 付き・ギャラリーには出さない）。false なら Android 8〜9 で権限が要る */
+    fun downloadImage(opened: CachedImage, legacyGranted: Boolean = false): Boolean {
+        val img = store.find(opened.key) ?: opened
+        val f = store.fileOf(img)
+        if (!img.hasFull || !f.exists()) { toast = "原寸を取ってから保存してね"; return true }
+        if (com.tsukimochi.comfyviewer.data.ImageExport.needsLegacyPermission() && !legacyGranted) return false
+        viewModelScope.launch {
+            val r = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.tsukimochi.comfyviewer.data.ImageExport.download(getApplication(), f, img.filename, legacyGranted)
+            }
+            toast = when (r) {
+                is com.tsukimochi.comfyviewer.data.ImageExport.Result.Saved -> "${r.where} に保存したよ（ギャラリーには出ないよ）"
+                is com.tsukimochi.comfyviewer.data.ImageExport.Result.Failed -> r.reason
+                com.tsukimochi.comfyviewer.data.ImageExport.Result.NeedsPermission -> "保存には許可が要るよ"
+            }
+        }
+        return true
     }
 
     /** 全画面で開いたときに原寸を落とす */

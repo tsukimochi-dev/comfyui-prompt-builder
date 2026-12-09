@@ -9,10 +9,12 @@ enum class PersonRow(val ja: String) { HAIR("髪"), FACE("顔"), BODY("体") }
  * - colorable = 部品ごとの色シート（色・トーンだけ）が使える
  * - group = その枠に部品を足すときの標準のグループ名
  */
-enum class PersonSlot(val id: String, val ja: String, val row: PersonRow, val single: Boolean, val colorable: Boolean, val group: String) {
+enum class PersonSlot(val id: String, val ja: String, val row: PersonRow, val single: Boolean, val colorable: Boolean, val group: String,
+    /** v3.3: 枠ボタンに ◯/● を出すか（髪色は色そのものの部品なので出さない） */
+    val marked: Boolean = true) {
     HAIRSTYLE("hairstyle", "髪型", PersonRow.HAIR, false, true, "髪型"),
     BANGS("bangs", "前髪", PersonRow.HAIR, true, false, "前髪"),
-    HAIR_COLOR("haircolor", "髪色", PersonRow.HAIR, false, false, "髪色"),
+    HAIR_COLOR("haircolor", "髪色", PersonRow.HAIR, false, false, "髪色", marked = false),
     FACE("face", "顔立ち", PersonRow.FACE, false, false, "顔立ち"),
     EYES("eyes", "目", PersonRow.FACE, false, true, "目"),
     EXPRESSION("expression", "表情", PersonRow.FACE, true, false, "表情"),
@@ -20,7 +22,7 @@ enum class PersonSlot(val id: String, val ja: String, val row: PersonRow, val si
     MAKEUP("makeup", "メイク", PersonRow.FACE, false, false, "メイク"),
     AGE("age", "年齢", PersonRow.BODY, true, false, "年齢"),
     BODY("body", "体型", PersonRow.BODY, false, false, "体型"),
-    SKIN("skin", "肌", PersonRow.BODY, false, false, "肌"),
+    SKIN("skin", "肌", PersonRow.BODY, false, true, "肌"),
     MOOD("mood", "雰囲気", PersonRow.BODY, false, false, "雰囲気・タイプ");
 
     val label: String get() = "${row.ja}・$ja"
@@ -137,6 +139,59 @@ object PersonMeta {
         return cats.filter { it.id != EXPRESSION }.map { if (it.id == PERSON) merged else it }
     }
 
+    // ---------------- v3.3: 肌の色（服・髪の色とは別のパレット） ----------------
+
+    /** 人の肌色 */
+    val SKIN_HUMAN: List<StyleOption> = listOf(
+        StyleOption("skin-porcelain", "陶器のような色白", "porcelain", 0xFFF7E6DC),
+        StyleOption("skin-fair", "色白", "fair", 0xFFF1D3C0),
+        StyleOption("skin-light", "明るい肌", "light", 0xFFE8C0A2),
+        StyleOption("skin-natural", "ナチュラル", "natural medium-toned", 0xFFD6A27F),
+        StyleOption("skin-olive", "オリーブ", "olive", 0xFFC09468),
+        StyleOption("skin-tan", "小麦色", "tan", 0xFFB97A50),
+        StyleOption("skin-brown", "褐色", "brown", 0xFF8D5A3B),
+        StyleOption("skin-darkbrown", "ダークブラウン", "deep dark brown", 0xFF5A3825),
+    )
+    /** 人じゃない色（ファンタジー・人外） */
+    val SKIN_OTHER: List<StyleOption> = listOf(
+        StyleOption("skin-ashen", "青白い", "pale ashen", 0xFFDCE0E4),
+        StyleOption("skin-gray", "グレー", "gray", 0xFF8E949A),
+        StyleOption("skin-red", "赤", "red", 0xFFC8423A),
+        StyleOption("skin-blue", "青", "blue", 0xFF4A78C8),
+        StyleOption("skin-green", "緑", "green", 0xFF5C9E5A),
+        StyleOption("skin-purple", "紫", "purple", 0xFF8A5CB8),
+        StyleOption("skin-gold", "金色", "shimmering golden", 0xFFD8B04A),
+        StyleOption("skin-silver", "銀色", "metallic silver", 0xFFBFC6CE),
+    )
+    val SKIN_COLORS: List<StyleOption> get() = SKIN_HUMAN + SKIN_OTHER
+    fun skinColor(id: String?): StyleOption? = id?.let { i -> SKIN_COLORS.firstOrNull { it.id == i } }
+
+    /**
+     * 肌の部品に肌の色を付けた文。色は部品の後ろに「〜 skin」で足す（「肌の色だけ」の部品＝英語が skin のときは「blue skin」だけ）。
+     * 例: "natural skin texture with subtle realistic detail" ＋ 青 → "natural skin texture with subtle realistic detail, blue skin"
+     */
+    fun applySkin(en: String, style: StyleMod?): String {
+        val cleaned = en.trim().trimEnd('.', ',').trim()
+        val c = skinColor(style?.color) ?: return cleaned
+        val tail = "${c.en} skin"
+        return if (cleaned.equals("skin", ignoreCase = true) || cleaned.isEmpty()) tail else "$cleaned, $tail"
+    }
+
+    /** applySkin の逆。"…, blue skin" / "blue skin" → (部品の英語 or "skin", 色 ID) */
+    fun peelSkin(phrase: String): Pair<String, String>? {
+        val n = phrase.trim()
+        for (c in SKIN_COLORS.sortedByDescending { it.en.length }) {
+            val tail = "${c.en} skin"
+            if (n.equals(tail, ignoreCase = true)) return "skin" to c.id
+            if (n.lowercase().endsWith(", " + tail.lowercase())) return n.dropLast(tail.length + 2).trim() to c.id
+        }
+        return null
+    }
+
+    /** 部品の文（色付き）：服・髪・瞳は前に色、肌は後ろに「〜 skin」 */
+    fun phrase(p: Part, style: StyleMod?): String =
+        if (p.personSlot == PersonSlot.SKIN) applySkin(p.en, style) else OutfitMeta.applyStyle(p.en, if (styleable(p)) style else null)
+
     // ---------------- 枠ボタンの印 ----------------
 
     /**
@@ -145,14 +200,17 @@ object PersonMeta {
      */
     fun marker(chosen: List<Part>, styles: Map<String, StyleMod>): SlotMarker {
         if (chosen.isEmpty()) return SlotMarker.None
+        // v3.3: 色を付けられない枠（髪色・ポーズ）は印なし
+        if (chosen.all { it.personSlot?.marked == false || it.poseSlot != null }) return SlotMarker.None
         val argb = chosen.asReversed().firstNotNullOfOrNull { p -> styles[p.id]?.color?.let { OutfitMeta.color(it) }?.let { it.argb ?: 0xFF888888 } }
         return if (argb != null) SlotMarker.Filled(argb) else SlotMarker.Hollow
     }
 
     /** サムネのベースを決めるカテゴリ（表情・視線は前と同じ顔のアップ。保存済みのベースの上書きもそのまま効く） */
     fun thumbCategory(p: Part): String =
-        if (p.categoryId == PERSON && (p.personSlot == PersonSlot.EXPRESSION || p.personSlot == PersonSlot.GAZE)) EXPRESSION else p.categoryId
+        if (p.categoryId == PERSON && (p.personSlot == PersonSlot.EXPRESSION || p.personSlot == PersonSlot.GAZE)) EXPRESSION
+        else PoseMeta.thumbCategory(p) ?: p.categoryId
 
-    /** 色を付けられる部品か（服装は全部、人物は髪型・目だけ） */
+    /** 色を付けられる部品か（服装は全部、人物は髪型・目・肌（肌は肌の色パレット）） */
     fun styleable(p: Part): Boolean = p.categoryId == "outfit" || p.personSlot?.colorable == true
 }

@@ -1256,6 +1256,15 @@
               "en": "luminous makeup with a dewy translucent finish"
             }
           ]
+        },
+        {
+          "name_ja": "肌",
+          "items": [
+            {
+              "ja": "肌の色だけ（🎨で選ぶ）",
+              "en": "skin"
+            }
+          ]
         }
       ]
     },
@@ -2385,16 +2394,8 @@
               "en": "sitting hugging a cushion"
             },
             {
-              "ja": "クッションを抱えて寝そべる",
-              "en": "lying relaxed while hugging a soft throw pillow"
-            },
-            {
               "ja": "ソファでくつろぐ",
               "en": "relaxing comfortably on a sofa"
-            },
-            {
-              "ja": "ソファに横になってくつろぐ",
-              "en": "reclining sideways along a comfortable couch"
             },
             {
               "ja": "ソファの肘掛けに寄りかかる",
@@ -2413,14 +2414,6 @@
               "en": "leaning into a large beanbag cushion"
             },
             {
-              "ja": "仰向けで空を見る",
-              "en": "lying on her back looking at the sky"
-            },
-            {
-              "ja": "仰向けに寝転ぶ",
-              "en": "lying on her back with a relaxed natural posture"
-            },
-            {
               "ja": "壁にもたれる",
               "en": "leaning casually against a wall"
             },
@@ -2431,10 +2424,6 @@
             {
               "ja": "寄りかかって目を閉じる",
               "en": "leaning back with her eyes closed"
-            },
-            {
-              "ja": "寝転んでスマホを見る",
-              "en": "lying down looking at her smartphone"
             },
             {
               "ja": "手すりにもたれる",
@@ -2457,24 +2446,12 @@
               "en": "resting her back against a stone pillar"
             },
             {
-              "ja": "浜辺の砂浜に寝そべる",
-              "en": "reclining on warm coastal sand near the water's edge"
-            },
-            {
               "ja": "窓枠に寄りかかる",
               "en": "leaning on a windowsill"
             },
             {
               "ja": "窓枠に肩をもたれる",
               "en": "leaning one shoulder softly against a window frame"
-            },
-            {
-              "ja": "芝生の上に寝転がる",
-              "en": "lying back on green grass surrounded by wildflowers"
-            },
-            {
-              "ja": "読書しながら寝そべる",
-              "en": "lying comfortably on her side reading an open book"
             },
             {
               "ja": "足を伸ばして座る",
@@ -2564,6 +2541,328 @@
             {
               "ja": "駆け足で近づいてくる",
               "en": "jogging toward the camera"
+            }
+          ]
+        },
+        {
+          "name_ja": "姿勢",
+          "items": [
+            {
+              "ja": "立つ",
+              "en": "standing"
+            },
+            {
+              "ja": "座る",
+              "en": "sitting"
+            },
+            {
+              "ja": "歩く",
+              "en": "walking"
+            },
+            {
+              "ja": "走る",
+              "en": "running"
+            },
+            {
+              "ja": "ひざまずく",
+              "en": "kneeling"
+            },
+            {
+              "ja": "しゃがむ",
+              "en": "squatting down"
+            },
+            {
+              "ja": "片膝をつく",
+              "en": "down on one knee"
+            },
+            {
+              "ja": "ジャンプする",
+              "en": "jumping in the air"
+            },
+            {
+              "ja": "もたれて立つ",
+              "en": "leaning against a wall"
+            },
+            {
+              "ja": "前かがみ",
+              "en": "leaning forward slightly"
+            },
+            {
+              "ja": "振り返る",
+              "en": "turning around to look back"
+            }
+          ]
+        },
+        {
+          "name_ja": "動作",
+          "items": [
+            {
+              "ja": "絵を描く",
+              "en": "drawing in a sketchbook with a pencil"
+            },
+            {
+              "ja": "本を読む",
+              "en": "reading a book"
+            },
+            {
+              "ja": "コーヒーを飲む",
+              "en": "drinking coffee from a mug"
+            },
+            {
+              "ja": "スマホを使う",
+              "en": "using a smartphone"
+            },
+            {
+              "ja": "写真を撮る",
+              "en": "taking a photo with a camera"
+            },
+            {
+              "ja": "手紙を書く",
+              "en": "writing a letter with a pen"
+            },
+            {
+              "ja": "音楽を聴く",
+              "en": "listening to music with headphones"
+            },
+            {
+              "ja": "料理をする",
+              "en": "cooking, stirring a pot"
+            },
+            {
+              "ja": "食事をする",
+              "en": "eating a meal with chopsticks"
+            },
+            {
+              "ja": "ノートPCで作業する",
+              "en": "typing on a laptop"
+            },
+            {
+              "ja": "ギターを弾く",
+              "en": "playing an acoustic guitar"
+            },
+            {
+              "ja": "傘をさす",
+              "en": "holding an open umbrella"
+            },
+            {
+              "ja": "花束を抱える",
+              "en": "holding a bouquet of flowers"
+            },
+            {
+              "ja": "買い物袋を持つ",
+              "en": "carrying shopping bags"
+            },
+            {
+              "ja": "犬の散歩をする",
+              "en": "walking a small dog on a leash"
+            },
+            {
+              "ja": "花に水をやる",
+              "en": "watering plants with a watering can"
+            },
+            {
+              "ja": "伸びをする",
+              "en": "stretching both arms overhead"
+            },
+            {
+              "ja": "髪を結ぶ",
+              "en": "tying up her hair"
+            },
+            {
+              "ja": "手を振る",
+              "en": "waving hello"
+            },
+            {
+              "ja": "ピースをする",
+              "en": "making a peace sign"
+            }
+          ]
+        },
+        {
+          "name_ja": "頭・首",
+          "items": [
+            {
+              "ja": "首をかしげる",
+              "en": "head tilted slightly to one side"
+            },
+            {
+              "ja": "顔を上げる",
+              "en": "chin raised, looking upward"
+            },
+            {
+              "ja": "うつむく",
+              "en": "head bowed slightly down"
+            },
+            {
+              "ja": "横を向く",
+              "en": "head turned to the side"
+            },
+            {
+              "ja": "肩越しに振り向く",
+              "en": "head turned back over the shoulder"
+            },
+            {
+              "ja": "正面を向く",
+              "en": "head facing straight forward"
+            },
+            {
+              "ja": "あごを引く",
+              "en": "chin slightly tucked in"
+            },
+            {
+              "ja": "少し斜めを向く",
+              "en": "face turned slightly at a three-quarter angle"
+            }
+          ]
+        },
+        {
+          "name_ja": "右腕・右手",
+          "items": [
+            {
+              "ja": "右手を下ろす",
+              "en": "right arm relaxed at her side"
+            },
+            {
+              "ja": "右手を上げる",
+              "en": "raising her right hand"
+            },
+            {
+              "ja": "右手を振る",
+              "en": "waving with her right hand"
+            },
+            {
+              "ja": "右手を腰に当てる",
+              "en": "right hand on her hip"
+            },
+            {
+              "ja": "右手でピース",
+              "en": "making a peace sign with her right hand"
+            },
+            {
+              "ja": "右手を頬に添える",
+              "en": "right hand touching her cheek"
+            },
+            {
+              "ja": "右手を胸に当てる",
+              "en": "right hand placed over her chest"
+            },
+            {
+              "ja": "右手を前に伸ばす",
+              "en": "reaching forward with her right hand"
+            },
+            {
+              "ja": "右手で髪に触れる",
+              "en": "right hand touching her hair"
+            },
+            {
+              "ja": "右手をポケットに入れる",
+              "en": "right hand in her pocket"
+            },
+            {
+              "ja": "右手で指さす",
+              "en": "pointing with her right index finger"
+            },
+            {
+              "ja": "右手であごに触れる",
+              "en": "right hand resting on her chin"
+            }
+          ]
+        },
+        {
+          "name_ja": "左腕・左手",
+          "items": [
+            {
+              "ja": "左手を下ろす",
+              "en": "left arm relaxed at her side"
+            },
+            {
+              "ja": "左手を上げる",
+              "en": "raising her left hand"
+            },
+            {
+              "ja": "左手を振る",
+              "en": "waving with her left hand"
+            },
+            {
+              "ja": "左手を腰に当てる",
+              "en": "left hand on her hip"
+            },
+            {
+              "ja": "左手でピース",
+              "en": "making a peace sign with her left hand"
+            },
+            {
+              "ja": "左手を頬に添える",
+              "en": "left hand touching her cheek"
+            },
+            {
+              "ja": "左手を胸に当てる",
+              "en": "left hand placed over her chest"
+            },
+            {
+              "ja": "左手を前に伸ばす",
+              "en": "reaching forward with her left hand"
+            },
+            {
+              "ja": "左手で髪に触れる",
+              "en": "left hand touching her hair"
+            },
+            {
+              "ja": "左手をポケットに入れる",
+              "en": "left hand in her pocket"
+            },
+            {
+              "ja": "左手で指さす",
+              "en": "pointing with her left index finger"
+            },
+            {
+              "ja": "左手であごに触れる",
+              "en": "left hand resting on her chin"
+            }
+          ]
+        },
+        {
+          "name_ja": "脚",
+          "items": [
+            {
+              "ja": "脚をそろえる",
+              "en": "legs together"
+            },
+            {
+              "ja": "脚を肩幅に開く",
+              "en": "feet shoulder-width apart"
+            },
+            {
+              "ja": "脚を組む",
+              "en": "legs crossed"
+            },
+            {
+              "ja": "片足を上げる",
+              "en": "one leg raised, bent at the knee"
+            },
+            {
+              "ja": "一歩踏み出す",
+              "en": "one foot stepping forward"
+            },
+            {
+              "ja": "つま先立ちになる",
+              "en": "standing on tiptoes"
+            },
+            {
+              "ja": "膝を軽く曲げる",
+              "en": "knees slightly bent"
+            },
+            {
+              "ja": "脚をまっすぐ伸ばす",
+              "en": "legs stretched out straight"
+            },
+            {
+              "ja": "片膝を立てる",
+              "en": "one knee raised"
+            },
+            {
+              "ja": "足首を交差させる",
+              "en": "ankles crossed"
             }
           ]
         }

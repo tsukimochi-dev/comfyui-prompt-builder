@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v3.3: コピー用。アプリのキャッシュの clip/ だけを一時的に共有する（ほかの場所は出さない） -->
+<paths>
+    <cache-path name="clip" path="clip/" />
+</paths>

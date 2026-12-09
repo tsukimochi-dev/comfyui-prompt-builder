@@ -21,8 +21,23 @@ A native **Kotlin / Jetpack Compose** Android client for a **self-hosted [ComfyU
   <img src="docs/screenshots/11_pose_current_selection.png" width="23%" alt="Current selection shown at the top of a tab">
   <img src="docs/screenshots/10_jump_highlight.png" width="23%" alt="Jumping to a selected part and highlighting it">
 </p>
+<p align="center">
+  <img src="docs/screenshots/12_pose_simple.png" width="23%" alt="Pose tab, simple mode: whole-body pose plus actions">
+  <img src="docs/screenshots/13_pose_detail.png" width="23%" alt="Pose tab, detailed mode: posture, head, arms and legs">
+  <img src="docs/screenshots/14_skin_palette.png" width="23%" alt="Skin color palette with human and fantasy colors">
+  <img src="docs/screenshots/15_viewer_longpress_menu.png" width="23%" alt="Long-press menu in the viewer: copy or download">
+</p>
 
 (Screenshots are produced by the automated Robolectric end-to-end test against the bundled mock ComfyUI server, so all images are neutral placeholder images.)
+
+## What's new in v3.3
+
+- **Pose tab rebuilt as a slot picker** with a **Simple / Detailed** switch. Simple: one **whole-body pose** plus any number of **actions** stacked on top. Detailed: **posture, action, head & neck, right arm & hand, left arm & hand, legs** (one item each, except actions). If any detailed part (posture / head / arms / legs) is chosen, the whole-body pose is left out of the prompt ("detailed wins") but stays selected, struck through in the current-selection strip, and comes back when you remove the detailed parts. No warnings or blocking.
+- Existing poses keep their ids, so old saves still work. "Climbing stairs", "going down stairs" and "riding a bicycle" now live in the action slot. **73 new pose parts** (posture 11, action 20, head & neck 8, right arm 12, left arm 12, legs 10). Head and arm parts use an upper-body mannequin for thumbnails. Lying / reclining poses are not included in this public build.
+- **Hair color slot**: no circle / dot marker and no color button (the hair-color parts already are colors). Coloring a hairstyle or bangs works as before.
+- **Skin slot gets its own palette**, separate from the clothing / hair colors: human skin tones (porcelain, fair, light, natural, olive, tan, brown, deep dark brown) and non-human colors (pale ashen, gray, red, blue, green, purple, gold, silver). The prompt reads `..., blue skin`; the new part "skin color only" gives just `blue skin`. Restoring from an image brings the color back.
+- **Viewer long-press menu**: long-press a full-size image to **copy** it to the clipboard (shared through a FileProvider from a single temporary copy in the app cache) or **download** it to `Download/ComfyViewer/`. The folder gets a `.nomedia` file, the image is registered only in MediaStore *Downloads* (never in *Images*), and if a device would still list it in the gallery the save is undone. Android 8-9 asks for the write permission (maxSdkVersion 28) and writes the file directly without a media scan. Everything else stays in app-private storage.
+- 14 categories, 1,429 bundled parts, 1,497 with the outfit parts. Version 3.3 (versionCode 6); same debug signing key, so it installs over v3.2.
 
 ## What's new in v3.2
 
@@ -43,7 +58,7 @@ A native **Kotlin / Jetpack Compose** Android client for a **self-hosted [ComfyU
 
 ## Features
 
-- **Bilingual prompt parts** - **1,363 built-in parts** (1,431 with the modular outfit parts) in 14 categories (art style, character incl. expression / gaze, outfit, pose, gesture, location, season/time/weather, composition/camera, light/mood, color palette, props, interaction, effects, quality/negatives). Every part has a Japanese label and an English prompt fragment. Search, add, edit and delete your own, pick an aspect ratio and the image size follows, one-tap dice per category.
+- **Bilingual prompt parts** - **1,429 built-in parts** (1,497 with the modular outfit parts) in 14 categories (art style, character incl. expression / gaze, outfit, pose, gesture, location, season/time/weather, composition/camera, light/mood, color palette, props, interaction, effects, quality/negatives). Every part has a Japanese label and an English prompt fragment. Search, add, edit and delete your own, pick an aspect ratio and the image size follows, one-tap dice per category.
 - **Outfit picker: body part x layer** - three compact rows of buttons next to a small tappable silhouette - head / legs / accessories / full outfit, then the **outer / inner / base** layers of the upper body, then the same three for the lower body - with one item per slot. Each button shows the item you picked. Outfits are ordered correctly in the final prompt.
 - **Character picker: hair / face / body** (v3.2) - slot buttons for hairstyle, bangs, hair color, face, eyes, expression, gaze, makeup, age, body type, skin and mood, with hair and eye colors from the color sheet.
 - **Per-part style** - color (29), tone (5), pattern (8), sheerness (2) and material (19) for each outfit part, merged into natural English word order (e.g. `wearing a pastel pink floral chiffon t-shirt`). Temporarily mute a part without losing it.
@@ -75,7 +90,7 @@ python main.py --listen <your-tailscale-ip> --port 8188   # e.g. 100.x.y.z - do 
 
 ### Security note
 
-ComfyUI has no authentication. **Do not expose it to the internet** (no port forwarding, no `0.0.0.0` on a public network). Keep it inside a private network such as Tailscale. The app stores generated images in app-private storage (not the gallery), and has an optional "hide screen" mode (`FLAG_SECURE`).
+ComfyUI has no authentication. **Do not expose it to the internet** (no port forwarding, no `0.0.0.0` on a public network). Keep it inside a private network such as Tailscale. The app stores generated images in app-private storage (not the gallery), and has an optional "hide screen" mode (`FLAG_SECURE`). Only the v3.3 long-press "download" writes outside the app, to `Download/ComfyViewer/` with `.nomedia`, and not into the gallery.
 
 ## Build
 
@@ -106,12 +121,13 @@ cd android
 ```
 android/app/src/main/java/com/tsukimochi/comfyviewer/
   core/   protocol, workflow patching, prompt parts, outfit slots / styles
-  data/   ComfyUI client, image store / cache, settings, translator, parts & thumbnails
+  data/   ComfyUI client, image store / cache, settings, translator, parts & thumbnails, long-press copy / download (ImageExport)
   ui/     Compose screens (generate, viewer, parts picker, settings)
 android/app/src/main/assets/   bundled parts (prompt_parts.json) and default workflow
 android/app/src/test/          unit tests + Robolectric E2E
 mock_server/                   mock ComfyUI + protocol check
 prompt-parts/merged.json       the bundled parts in readable form
+prompt-parts/v33_pose_skin_parts.py  v3.3 data step: pose slots and "skin color only" (run with --public)
 docs/                          screenshots and research notes
 ```
 
@@ -137,6 +153,14 @@ The bundled parts set is intentionally **all-ages / family-friendly** (everyday 
 
 > 個人プロジェクトです。Comfy Org / ComfyUI とは関係ありません。IssueやPRは歓迎ですが、対応できるときに対応します。
 
+### v3.3 の変更点
+- **ポーズタブを枠ボタン式に**。**かんたん / くわしく** で切り替え。かんたん＝**全身ポーズ**（1つだけ）＋**動作**（いくつでも・全身ポーズに重ねられる）。くわしく＝**姿勢・動作・頭・首・右腕・右手・左腕・左手・脚**（動作以外は1つだけ）。くわしくの部品（姿勢・頭・腕・脚）があると全身ポーズはプロンプトから外れます（くわしく優先）。全身ポーズは選んだまま残り、外すと戻ります。警告・ブロックはしません
+- 前からのポーズは ID もそのまま（昔の保存も使えます）。「階段を上る」「階段を下りる」「自転車に乗る」は動作の枠へ。新しく **73個**（姿勢11・動作20・頭・首8・右腕12・左腕12・脚10）。頭・腕のサムネは上半身のマネキン。公開版には寝そべり系のポーズは入れていません
+- **髪色の枠は ◯/● と🎨なし**（髪色の部品が色そのもの）。髪型・前髪の色付けは今までどおり
+- **肌の枠に専用の色パレット**（服・髪の色とは別）：人の肌色（陶器のような色白・色白・明るい肌・ナチュラル・オリーブ・小麦色・褐色・ダークブラウン）と人じゃない色（青白い・グレー・赤・青・緑・紫・金色・銀色）。プロンプトは `…, blue skin`、新しい部品「肌の色だけ（🎨で選ぶ）」なら `blue skin`
+- **ビューアーで原寸を長押し → コピー / ダウンロード**。コピーはクリップボードへ（アプリのキャッシュの写し1枚を FileProvider で渡す）。ダウンロードは `Download/ComfyViewer/`（`.nomedia` 付き）。MediaStore の Downloads にだけ登録して Images には入れず、ギャラリーに出ちゃう端末なら保存を取り消します。Android 8〜9 は書き込み権限を聞いてからファイルで保存（メディアスキャンなし）
+- 14分類・同梱1,429個（服の部位×レイヤー部品を含めて1,497個）。バージョン 3.3（versionCode 6）。署名は同じなので v3.2 の上から上書きインストールできます
+
 ### v3.2 の変更点
 
 - **人物タブを服装と同じ「枠えらび」に**：「人物」と「表情・視線」のタブを1つの **人物** タブにまとめて、**髪**（髪型・前髪・髪色）／**顔**（顔立ち・目・表情・視線・メイク）／**体**（年齢・体型・肌・雰囲気）の3行のボタンで枠を選んでから部品を選びます。前髪・表情・視線・年齢は1つだけ（選び直すと入れ替わる）、ほかはいくつでも。部品は1つも減っていません（人物334個）。🎲は今の枠の中だけ
@@ -156,7 +180,7 @@ The bundled parts set is intentionally **all-ages / family-friendly** (everyday 
 
 ### 主な機能
 
-- **日英の部品**：**同梱1,363個**（服の部位×レイヤー部品を含めて1,431個）・14分類（v3.2 で表情・視線は人物にまとめた）。検索、自分での追加・修正・削除、縦横比を選ぶとサイズも決まる、カテゴリごとの🎲
+- **日英の部品**：**同梱1,429個**（服の部位×レイヤー部品を含めて1,497個）・14分類（v3.2 で表情・視線は人物にまとめた）。検索、自分での追加・修正・削除、縦横比を選ぶとサイズも決まる、カテゴリごとの🎲
 - **服の 部位×レイヤー**：小さなシルエットと **3行のボタン**（頭／脚／小物／全身、上半身の アウター／インナー／ベース、下半身の同じ3つ）で枠を選択。選んだ部品の名前がボタンに出て、1枠に1つだけ
 - **人物の 髪・顔・体の枠**（v3.2）：髪型・前髪・髪色・顔立ち・目・表情・視線・メイク・年齢・体型・肌・雰囲気のボタンで枠を選択。髪と瞳の色は色シートから
 - **部品ごとの 色（29）・トーン・柄・透け感・素材（19）**（自然な英語の語順で挿入）と、選んだまま一時OFF
@@ -190,7 +214,7 @@ cd android
 
 ### セキュリティ
 
-ComfyUI には認証がありません。**インターネットに公開しないでください**（ポート開放や公開ネットワークでの `0.0.0.0` 待ち受けは避ける）。Tailscale などの閉じたネットワークの中で使います。生成画像はアプリ専用領域に保存され、ギャラリーには出ません。
+ComfyUI には認証がありません。**インターネットに公開しないでください**（ポート開放や公開ネットワークでの `0.0.0.0` 待ち受けは避ける）。Tailscale などの閉じたネットワークの中で使います。生成画像はアプリ専用領域に保存され、ギャラリーには出ません。アプリの外に書くのは v3.3 の長押し「ダウンロード」だけ（`Download/ComfyViewer/`・`.nomedia` 付き・ギャラリーには出さない）。
 
 ### Grok と作りました
 

@@ -46,6 +46,7 @@ import com.tsukimochi.comfyviewer.ui.Conn
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
@@ -717,8 +718,11 @@ class AppE2eTest : E2eBase() {
             assertTrue(pony.id in pc.selected)
             top(); mk("hairstyle", "hollow").assertExists()
             // 髪色の枠から、選んでいる髪型に色を付ける（色シートは色とトーンだけ）→ その色の ●
+            // v3.3: 髪色の枠には 🎨 が無い → 髪型の枠から色を付ける
             pslot("haircolor")
             compose.onNodeWithText("体・雰囲気 をえらんでるよ（いくつでも）").assertDoesNotExist()
+            compose.onNodeWithTag("personColor").assertDoesNotExist()
+            pslot("hairstyle")
             compose.onNodeWithTag("personColor").performClick()
             compose.onNodeWithText("「${pony.ja}」の色").assertExists()
             compose.onAllNodesWithText("素材").assertCountEquals(0)
@@ -751,7 +755,7 @@ class AppE2eTest : E2eBase() {
 
             // ポーズ：タブの上に選んでいる部品。いちばん下の部品を選んで、上のストリップから飛ぶ
             tab("pose")
-            val lastPose = vm.parts.first { it.id == "pose" }.allParts.last()
+            val lastPose = vm.parts.first { it.id == "pose" }.allParts.last { it.poseSlot == com.tsukimochi.comfyviewer.core.PoseSlot.WHOLE }
             clickPart(lastPose.ja)
             top()
             compose.onNodeWithTag("curSel:" + lastPose.ja).assertExists()
@@ -780,6 +784,125 @@ class AppE2eTest : E2eBase() {
             PickerTuning.FLASH_MS = 1600
             ui { pc.reset() }
         }
+    }
+
+    // ---------------- v3.3 ----------------
+
+    private fun poseBtn(id: String) { top(); compose.onNodeWithTag("poseSlotBtn:$id").performClick() }
+
+    @Test fun t9c_v33_pose_modes_skin_palette_longpress() {
+        online()
+        waitFor("部品読み込み") { pc.loaded }
+        ui { pc.switchTemplate(TemplateRepo.BUILTIN); pc.updateView(PartView.CHIP); pc.reset(); pc.updatePoseMode(com.tsukimochi.comfyviewer.core.PoseMode.SIMPLE) }
+        waitFor("同梱") { pc.loaded && pc.templateId == TemplateRepo.BUILTIN }
+        val pose = vm.parts.first { it.id == "pose" }.allParts
+        val person = vm.parts.first { it.id == "person" }.allParts
+        val groupNames = vm.parts.first { it.id == "pose" }.groups.map { it.name }.toSet()
+        val whole = pose.filter { it.poseSlot == com.tsukimochi.comfyviewer.core.PoseSlot.WHOLE && it.ja !in groupNames }[2]
+        try {
+            compose.onNodeWithText(" 部品").performClick()
+            tab("pose")
+            // --- かんたん：全身ポーズ＋動作（重ねられる） ---
+            compose.onNodeWithTag("posePanel").assertExists()
+            compose.onNodeWithTag("poseSlotBtn:whole").assertExists(); compose.onNodeWithTag("poseSlotBtn:action").assertExists()
+            compose.onNodeWithTag("poseSlotBtn:head").assertDoesNotExist()
+            clickPart(whole.ja)
+            poseBtn("action")
+            compose.onNodeWithText("動作 をえらんでるよ（いくつでも）").assertExists()
+            clickPart("絵を描く"); clickPart("コーヒーを飲む")
+            var a = pc.assembled()
+            assertTrue(a, a.contains(whole.en.trim().trimEnd('.')) && a.contains("drawing in a sketchbook") && a.contains("drinking coffee"))
+            top()
+            compose.onNodeWithText("全身ポーズに動作を重ねてるよ").assertExists()
+            mk("pose-whole", "hollow").assertDoesNotExist(); mk("pose-whole", "filled").assertDoesNotExist() // ポーズは印なし
+            shot("v33_01_pose_simple.png")
+
+            // --- くわしく：姿勢・頭・腕・脚。入れると全身ポーズはプロンプトから外れる（止めない） ---
+            compose.onNodeWithTag("poseMode:detail").performClick()
+            assertEquals(com.tsukimochi.comfyviewer.core.PoseMode.DETAIL, pc.poseMode)
+            listOf("posture", "action", "head", "rarm", "larm", "legs").forEach { compose.onNodeWithTag("poseSlotBtn:$it").assertExists() }
+            compose.onNodeWithTag("poseSlotBtn:whole").assertDoesNotExist()
+            // 6つの枠ボタンは2行で、400dp からはみ出さない
+            val b = listOf("posture", "action", "head", "rarm", "larm", "legs").map { compose.onNodeWithTag("poseSlotBtn:$it").getBoundsInRoot() }
+            b.forEach { assertTrue("はみ出し $it", it.left.value >= 0f && it.right.value <= 400f) }
+            assertEquals(2, b.map { it.top.value.toInt() / 8 }.distinct().size)
+            poseBtn("rarm"); clickPart("右手でピース")
+            poseBtn("larm"); clickPart("左手を腰に当てる")
+            poseBtn("rarm"); clickPart("右手を振る") // 右腕は1つだけ
+            assertFalse(pose.first { it.ja == "右手でピース" }.id in pc.selected)
+            poseBtn("head"); clickPart("首をかしげる")
+            a = pc.assembled()
+            assertFalse(a, a.contains(whole.en.trim().trimEnd('.')))
+            assertTrue(a, a.contains("waving with her right hand") && a.contains("left hand on her hip") && a.contains("head tilted") && a.contains("drawing in a sketchbook"))
+            assertTrue(whole.id in pc.selected) // 選んだまま（消さない）
+            top()
+            compose.onNodeWithTag("poseOverride").assertExists()
+            compose.onNodeWithText("（くわしく優先）").assertExists()
+            shot("v33_02_pose_detail.png")
+            // 上の「えらんでる」から全身ポーズに飛ぶと、かんたんに切り替わる
+            compose.onNodeWithTag("curSel:" + whole.ja).performClick()
+            waitFor("かんたんへ") { pc.poseMode == com.tsukimochi.comfyviewer.core.PoseMode.SIMPLE }
+            waitFor("ジャンプして光る") { runCatching { compose.onNodeWithTag("flash:" + whole.ja).assertExists() }.isSuccess }
+            top()
+            compose.onNodeWithText("全身ポーズ をえらんでるよ（1つだけ）").assertExists()
+
+            // --- 肌：専用のパレット（人の肌色・人じゃない色） ---
+            tab("person")
+            pslot("skin")
+            clickPart("肌の色だけ（🎨で選ぶ）")
+            top(); mk("skin", "hollow").assertExists()
+            compose.onNodeWithTag("personColor").performClick()
+            compose.onNodeWithText("「肌の色だけ（🎨で選ぶ）」の肌の色").assertExists()
+            compose.onNodeWithText("人の肌色").assertExists()
+            compose.onNodeWithText("人じゃない色（ファンタジー）").assertExists()
+            compose.onAllNodesWithText("トーン").assertCountEquals(0)
+            compose.onNodeWithTag("swatch:skin-blue").performScrollTo().performClick()
+            assertEquals("skin-blue", pc.styles[person.first { it.ja == "肌の色だけ（🎨で選ぶ）" }.id]?.color)
+            shot("v33_03_skin_palette.png")
+            compose.onNodeWithText("OK").performClick()
+            assertTrue(pc.assembled(), pc.assembled().contains("blue skin"))
+            top(); mk("skin", "filled").assertExists()
+            // 髪色：部品を選んでも ◯/● は出ない・🎨 も無い
+            pslot("haircolor")
+            val hc = person.first { it.personSlot == PersonSlot.HAIR_COLOR }
+            clickPart(hc.ja)
+            top(); mk("haircolor", "hollow").assertDoesNotExist(); mk("haircolor", "filled").assertDoesNotExist()
+            compose.onNodeWithTag("personColor").assertDoesNotExist()
+            compose.onNodeWithContentDescription("閉じる").performClick()
+        } finally {
+            ui { pc.reset(); pc.updatePoseMode(com.tsukimochi.comfyviewer.core.PoseMode.SIMPLE) }
+        }
+
+        // --- ビューアー：長押しで コピー / ダウンロード ---
+        val media = org.robolectric.Robolectric.buildContentProvider(com.tsukimochi.comfyviewer.V33ExportTest.FakeMedia::class.java).create("media").get()
+        compose.onNodeWithText("ビューアー").performClick()
+        waitFor("同期", 90_000) { !vm.syncing && vm.store.images.value.isNotEmpty() }
+        val first = vm.store.images.value.first()
+        compose.onAllNodes(hasContentDescription(first.filename), useUnmergedTree = true).onFirst().performClick()
+        waitFor("原寸", 20_000) { vm.store.find(first.key)?.hasFull == true }
+        compose.onNodeWithTag("zoomable:" + first.key).performTouchInput { longClick() }
+        compose.onNodeWithTag("imageMenu").assertExists()
+        compose.onNodeWithTag("menu:copy").assertExists(); compose.onNodeWithTag("menu:download").assertExists()
+        shot("v33_04_longpress_menu.png")
+        com.tsukimochi.comfyviewer.V33ExportTest.resetFileProviderCache() // Robolectric はテストごとにデータの場所が変わるので
+        compose.onNodeWithTag("menu:copy").performClick()
+        com.tsukimochi.comfyviewer.data.ImageExport.lastClipboard = null
+        // Robolectric は全テストを通すとクリップボードの実体がテストごとに分かれるので、アプリが使ったものを見る
+        waitFor("クリップボード", 10_000) { com.tsukimochi.comfyviewer.data.ImageExport.lastClipboard?.primaryClip?.getItemAt(0)?.uri != null }
+        val uri = com.tsukimochi.comfyviewer.data.ImageExport.lastClipboard!!.primaryClip!!.getItemAt(0).uri
+        assertEquals(compose.activity.packageName + ".fileprovider", uri.authority)
+        waitFor("コピーのトースト") { ShadowToast.getTextOfLatestToast() == "画像をコピーしたよ" }
+        compose.onNodeWithTag("zoomable:" + first.key).performTouchInput { longClick() }
+        compose.onNodeWithTag("menu:download").performClick()
+        waitFor("保存のトースト") { ShadowToast.getTextOfLatestToast()?.contains("に保存したよ") == true }
+        println("E2E: download toast = " + ShadowToast.getTextOfLatestToast())
+        assertEquals(1, media.inserts.size)
+        assertEquals(android.provider.MediaStore.Downloads.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY), media.inserts[0].first)
+        assertEquals("Download/ComfyViewer/", media.inserts[0].second.getAsString(android.provider.MediaStore.MediaColumns.RELATIVE_PATH))
+        @Suppress("DEPRECATION")
+        assertTrue(File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "ComfyViewer/.nomedia").exists())
+        assertArrayEquals(vm.store.fileOf(vm.store.find(first.key)!!).readBytes(), media.rows.values.single().file.readBytes())
+        ui { compose.activity.onBackPressedDispatcher.onBackPressed() }
     }
 
     private fun jpg(seed: Int): ByteArray {

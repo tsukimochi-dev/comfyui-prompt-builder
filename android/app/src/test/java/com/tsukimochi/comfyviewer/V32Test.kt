@@ -59,7 +59,7 @@ class V32Test {
         assertEquals("人物", person.nameJa)
         // 部品は1つも減らない（同梱 JSON の 人物＋表情・視線 と同じ数）
         assertEquals(rawCount, person.allParts.size)
-        assertEquals(334, person.allParts.size) // 公開版は 人物264＋表情・視線70
+        assertEquals(335, person.allParts.size) // 公開版は 人物264＋表情・視線70（v3.3: ＋肌の色だけ）
         assertEquals(person.allParts.size, person.allParts.map { it.id }.toSet().size)
         assertTrue(person.allParts.all { it.categoryId == "person" && it.personSlot != null })
         // 表情・視線のグループは人物の後ろに付く。ID は person|表情|…
@@ -73,7 +73,7 @@ class V32Test {
         assertEquals(mapOf(
             PersonSlot.HAIRSTYLE to 28, PersonSlot.BANGS to 7, PersonSlot.HAIR_COLOR to 35,
             PersonSlot.FACE to 33, PersonSlot.EYES to 35, PersonSlot.EXPRESSION to 35, PersonSlot.GAZE to 35, PersonSlot.MAKEUP to 34,
-            PersonSlot.AGE to 27, PersonSlot.BODY to 27, PersonSlot.SKIN to 6, PersonSlot.MOOD to 32,
+            PersonSlot.AGE to 27, PersonSlot.BODY to 27, PersonSlot.SKIN to 7, PersonSlot.MOOD to 32,
         ), counts)
         assertEquals(person.allParts.size, counts.values.sum())
         assertEquals(PersonSlot.BANGS, p("ぱっつん前髪").personSlot)

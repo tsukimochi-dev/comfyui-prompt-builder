@@ -43,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +59,7 @@ import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -77,6 +79,37 @@ fun FullscreenViewer(vm: AppViewModel, images: List<CachedImage>, startIndex: In
     var showUi by remember { mutableStateOf(true) }
     var regenFor by remember { mutableStateOf<CachedImage?>(null) }
     var slotFor by remember { mutableStateOf<CachedImage?>(null) }
+    // v3.3: 長押しメニュー（コピー / ダウンロード）
+    var menuFor by remember { mutableStateOf<CachedImage?>(null) }
+    var pendingDownload by remember { mutableStateOf<CachedImage?>(null) }
+    val permLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
+        val img = pendingDownload; pendingDownload = null
+        if (img != null) { if (ok) vm.downloadImage(img, legacyGranted = true) else vm.toast = "許可がないので保存しなかったよ" }
+    }
+    menuFor?.let { opened ->
+        // ページャーの一覧は開いたときのものなので、原寸を取ったあとの最新を見る
+        val img = vm.store.images.collectAsState().value.firstOrNull { it.key == opened.key } ?: opened
+        AlertDialog(
+            onDismissRequest = { menuFor = null },
+            modifier = Modifier.testTag("imageMenu"),
+            title = { Text("この画像", style = MaterialTheme.typography.titleMedium) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (!img.hasFull) Text("原寸を取ってる途中だよ。取れたら使えるよ", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { menuFor = null; vm.copyImage(img) }, enabled = img.hasFull,
+                        modifier = Modifier.fillMaxWidth().testTag("menu:copy")) { Text("📋 コピー", modifier = Modifier.fillMaxWidth()) }
+                    TextButton(onClick = {
+                        menuFor = null
+                        if (!vm.downloadImage(img)) { pendingDownload = img; permLauncher.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) }
+                    }, enabled = img.hasFull, modifier = Modifier.fillMaxWidth().testTag("menu:download")) { Text("⬇ ダウンロード", modifier = Modifier.fillMaxWidth()) }
+                    Text("保存先は Download/ComfyViewer（ギャラリーには出ないよ）", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { menuFor = null }) { Text("閉じる") } },
+        )
+    }
     // 開いたページ（と両隣）の原寸を取りに行く。一覧はサムネだけなので
     LaunchedEffect(pager.currentPage, images.size) {
         images.getOrNull(pager.currentPage)?.let { vm.ensureFull(it) }
@@ -88,6 +121,7 @@ fun FullscreenViewer(vm: AppViewModel, images: List<CachedImage>, startIndex: In
                 vm = vm, img = images[page],
                 onZoomChange = { if (page == pager.currentPage) zoomed = it },
                 onTap = { showUi = !showUi },
+                onLongPress = { menuFor = images[page] },
             )
         }
         val cur = images.getOrNull(pager.currentPage)
@@ -192,7 +226,7 @@ private fun Label(t: String) = Text(t, color = MaterialTheme.colorScheme.primary
 
 /** ピンチズーム・パン・ダブルタップ拡大。等倍のときは横スワイプをページャーに渡す */
 @Composable
-fun ZoomableImage(vm: AppViewModel, img: CachedImage, onZoomChange: (Boolean) -> Unit, onTap: () -> Unit) {
+fun ZoomableImage(vm: AppViewModel, img: CachedImage, onZoomChange: (Boolean) -> Unit, onTap: () -> Unit, onLongPress: () -> Unit = {}) {
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     var size by remember { mutableStateOf(IntSize.Zero) }
@@ -211,11 +245,12 @@ fun ZoomableImage(vm: AppViewModel, img: CachedImage, onZoomChange: (Boolean) ->
     }
 
     Box(
-        Modifier.fillMaxSize()
+        Modifier.fillMaxSize().testTag("zoomable:" + img.key)
             .onSizeChanged { size = it }
             .pointerInput(img.key) {
                 detectTapGestures(
                     onTap = { onTap() },
+                    onLongPress = { onLongPress() },
                     onDoubleTap = { tap ->
                         if (scale > 1.001f) apply(1f, Offset.Zero)
                         else {
