@@ -14,7 +14,7 @@ enum class PersonSlot(val id: String, val ja: String, val row: PersonRow, val si
     val marked: Boolean = true) {
     HAIRSTYLE("hairstyle", "髪型", PersonRow.HAIR, false, true, "髪型"),
     BANGS("bangs", "前髪", PersonRow.HAIR, true, false, "前髪"),
-    HAIR_COLOR("haircolor", "髪色", PersonRow.HAIR, false, false, "髪色", marked = false),
+    HAIR_COLOR("haircolor", "髪色", PersonRow.HAIR, false, false, "髪色"),
     FACE("face", "顔立ち", PersonRow.FACE, false, false, "顔立ち"),
     EYES("eyes", "目", PersonRow.FACE, false, true, "目"),
     EXPRESSION("expression", "表情", PersonRow.FACE, true, false, "表情"),
@@ -96,17 +96,23 @@ object PersonMeta {
     // ---------------- 旧「表情・視線」タブ（expression）の引っ越し ----------------
 
     /** 旧 ID → 新 ID（"expression|表情|はにかむ顔" → "person|表情|はにかむ顔"、自作 "u|expression|…" → "u|person|…"） */
-    fun migrateId(id: String): String = when {
+    fun migrateId(id: String): String = PoseMeta.migrateId(when { // v3.4: ポーズの引っ越し（仕草・動作、右腕・右手）も続けてかける
         id.startsWith("$EXPRESSION|") -> "$PERSON|" + id.removePrefix("$EXPRESSION|")
         id.startsWith("u|$EXPRESSION|") -> "u|$PERSON|" + id.removePrefix("u|$EXPRESSION|")
         else -> id
-    }
+    })
 
     fun migrateIds(ids: Set<String>): Set<String> = ids.mapTo(LinkedHashSet()) { migrateId(it) }
     fun <V> migrateKeys(m: Map<String, V>): Map<String, V> = m.entries.associate { (k, v) -> migrateId(k) to v }
 
     fun migrateEdits(e: PartEdits): PartEdits = PartEdits(
-        added = e.added.map { p -> if (p.categoryId == EXPRESSION) p.copy(id = migrateId(p.id), categoryId = PERSON) else p.copy(id = migrateId(p.id)) },
+        added = e.added.map { p ->
+            when (p.categoryId) {
+                EXPRESSION -> p.copy(id = migrateId(p.id), categoryId = PERSON)
+                PoseMeta.GESTURE -> p.copy(id = migrateId(p.id), categoryId = PoseMeta.POSE, groupName = PoseMeta.migrateGroup(p.groupName))
+                else -> p.copy(id = migrateId(p.id))
+            }
+        },
         edited = migrateKeys(e.edited),
         deleted = migrateIds(e.deleted),
     )
@@ -200,9 +206,9 @@ object PersonMeta {
      */
     fun marker(chosen: List<Part>, styles: Map<String, StyleMod>): SlotMarker {
         if (chosen.isEmpty()) return SlotMarker.None
-        // v3.3: 色を付けられない枠（髪色・ポーズ）は印なし
+        // v3.3: ポーズの枠は印なし（v3.4: 髪色は色を付けられなくても「選んでる」の ◯ を出す＝marked は全部 true）
         if (chosen.all { it.personSlot?.marked == false || it.poseSlot != null }) return SlotMarker.None
-        val argb = chosen.asReversed().firstNotNullOfOrNull { p -> styles[p.id]?.color?.let { OutfitMeta.color(it) }?.let { it.argb ?: 0xFF888888 } }
+        val argb = chosen.asReversed().filter { styleable(it) }.firstNotNullOfOrNull { p -> styles[p.id]?.color?.let { OutfitMeta.color(it) }?.let { it.argb ?: 0xFF888888 } }
         return if (argb != null) SlotMarker.Filled(argb) else SlotMarker.Hollow
     }
 

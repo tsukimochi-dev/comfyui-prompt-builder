@@ -11,8 +11,8 @@ android {
         applicationId = "com.tsukimochi.comfyviewer"
         minSdk = 26
         targetSdk = 34
-        versionCode = 6
-        versionName = "3.3"
+        versionCode = 7
+        versionName = "3.4"
         // ML Kit 翻訳のネイティブライブラリが1ABIあたり約17MBあるので、スマホ(arm64)とエミュレータ(x86_64)だけ入れる
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }

@@ -265,8 +265,9 @@ class PublicSafeDataTest {
     @Test fun bundledPartsAreAllAges() {
         val banned = listOf("lingerie", "panties", "thong", "garter", "bikini", "swimsuit", "monokini", "bra ", " bra,", "babydoll",
             "wet-look", "nipple", "cleavage", "ランジェリー", "ショーツ", "ビキニ", "水着", "ベビードール", "ガーター", "寝室", "ベッド",
-            // v3.3: 寝そべり系のポーズも公開版には入れない
-            "lying", "reclining", "寝転", "横になって", "仰向け", "うつ伏せ", "うつぶせ")
+            // v3.4: 健全な寝そべり系（空を見る・芝生・砂浜・読書）は戻した。ベッド・寝室っぽいものは入れない
+            "bedroom", "in bed", "on a bed", "on the bed", "bed sheet", "bedsheet", "under the covers", "うつ伏せ", "うつぶせ",
+            "クッションを抱えて寝そべる", "ソファに横になってくつろぐ", "寝転んでスマホを見る")
         val hits = banned.filter { text.contains(it) }
         assertTrue("きわどい語が残ってるよ: $hits", hits.isEmpty())
     }

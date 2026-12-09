@@ -2464,6 +2464,26 @@
             {
               "ja": "頬杖をつく",
               "en": "resting her chin on her hand"
+            },
+            {
+              "ja": "仰向けで空を見る",
+              "en": "lying on her back looking at the sky"
+            },
+            {
+              "ja": "仰向けに寝転ぶ",
+              "en": "lying on her back with a relaxed natural posture"
+            },
+            {
+              "ja": "芝生の上に寝転がる",
+              "en": "lying back on green grass surrounded by wildflowers"
+            },
+            {
+              "ja": "浜辺の砂浜に寝そべる",
+              "en": "reclining on warm coastal sand near the water's edge"
+            },
+            {
+              "ja": "読書しながら寝そべる",
+              "en": "lying comfortably on her side reading an open book"
             }
           ]
         },
@@ -2541,6 +2561,26 @@
             {
               "ja": "駆け足で近づいてくる",
               "en": "jogging toward the camera"
+            },
+            {
+              "ja": "河川敷をジョギングする",
+              "en": "jogging along a riverside path"
+            },
+            {
+              "ja": "公園をランニングする",
+              "en": "running along a tree-lined park path"
+            },
+            {
+              "ja": "全力で駆け抜ける",
+              "en": "sprinting forward at full speed with hair streaming behind"
+            },
+            {
+              "ja": "走りながら振り返る",
+              "en": "running while glancing back over her shoulder"
+            },
+            {
+              "ja": "マラソンランナーのように走る",
+              "en": "running like a marathon runner with a focused look"
             }
           ]
         },
@@ -2590,6 +2630,34 @@
             {
               "ja": "振り返る",
               "en": "turning around to look back"
+            },
+            {
+              "ja": "ランニング",
+              "en": "running at a steady pace"
+            },
+            {
+              "ja": "ジョギング",
+              "en": "jogging at a relaxed pace"
+            },
+            {
+              "ja": "全力疾走",
+              "en": "sprinting at full speed"
+            },
+            {
+              "ja": "軽く小走り",
+              "en": "trotting lightly with short quick steps"
+            },
+            {
+              "ja": "スプリントのスタート",
+              "en": "in a crouched sprint start position at the starting line"
+            },
+            {
+              "ja": "マラソン風",
+              "en": "running a marathon with a steady stride and swinging arms"
+            },
+            {
+              "ja": "寝転ぶ",
+              "en": "lying down"
             }
           ]
         },
@@ -2716,112 +2784,6 @@
           ]
         },
         {
-          "name_ja": "右腕・右手",
-          "items": [
-            {
-              "ja": "右手を下ろす",
-              "en": "right arm relaxed at her side"
-            },
-            {
-              "ja": "右手を上げる",
-              "en": "raising her right hand"
-            },
-            {
-              "ja": "右手を振る",
-              "en": "waving with her right hand"
-            },
-            {
-              "ja": "右手を腰に当てる",
-              "en": "right hand on her hip"
-            },
-            {
-              "ja": "右手でピース",
-              "en": "making a peace sign with her right hand"
-            },
-            {
-              "ja": "右手を頬に添える",
-              "en": "right hand touching her cheek"
-            },
-            {
-              "ja": "右手を胸に当てる",
-              "en": "right hand placed over her chest"
-            },
-            {
-              "ja": "右手を前に伸ばす",
-              "en": "reaching forward with her right hand"
-            },
-            {
-              "ja": "右手で髪に触れる",
-              "en": "right hand touching her hair"
-            },
-            {
-              "ja": "右手をポケットに入れる",
-              "en": "right hand in her pocket"
-            },
-            {
-              "ja": "右手で指さす",
-              "en": "pointing with her right index finger"
-            },
-            {
-              "ja": "右手であごに触れる",
-              "en": "right hand resting on her chin"
-            }
-          ]
-        },
-        {
-          "name_ja": "左腕・左手",
-          "items": [
-            {
-              "ja": "左手を下ろす",
-              "en": "left arm relaxed at her side"
-            },
-            {
-              "ja": "左手を上げる",
-              "en": "raising her left hand"
-            },
-            {
-              "ja": "左手を振る",
-              "en": "waving with her left hand"
-            },
-            {
-              "ja": "左手を腰に当てる",
-              "en": "left hand on her hip"
-            },
-            {
-              "ja": "左手でピース",
-              "en": "making a peace sign with her left hand"
-            },
-            {
-              "ja": "左手を頬に添える",
-              "en": "left hand touching her cheek"
-            },
-            {
-              "ja": "左手を胸に当てる",
-              "en": "left hand placed over her chest"
-            },
-            {
-              "ja": "左手を前に伸ばす",
-              "en": "reaching forward with her left hand"
-            },
-            {
-              "ja": "左手で髪に触れる",
-              "en": "left hand touching her hair"
-            },
-            {
-              "ja": "左手をポケットに入れる",
-              "en": "left hand in her pocket"
-            },
-            {
-              "ja": "左手で指さす",
-              "en": "pointing with her left index finger"
-            },
-            {
-              "ja": "左手であごに触れる",
-              "en": "left hand resting on her chin"
-            }
-          ]
-        },
-        {
           "name_ja": "脚",
           "items": [
             {
@@ -2865,15 +2827,7 @@
               "en": "ankles crossed"
             }
           ]
-        }
-      ]
-    },
-    {
-      "id": "gesture",
-      "name_ja": "仕草・動作",
-      "name_en": "Gesture",
-      "multi": true,
-      "groups": [
+        },
         {
           "name_ja": "手の位置・仕草",
           "items": [
@@ -2906,7 +2860,7 @@
               "en": "one hand placed naturally behind her on the ground or a chair"
             },
             {
-              "ja": "手を振る",
+              "ja": "小さく手を振る",
               "en": "raising one hand in a small, friendly wave"
             },
             {
@@ -3003,7 +2957,7 @@
               "en": "cupping a mug with both hands"
             },
             {
-              "ja": "傘をさす",
+              "ja": "傘を持つ",
               "en": "holding an umbrella"
             },
             {
@@ -3013,10 +2967,6 @@
             {
               "ja": "花束を胸に抱える",
               "en": "cradling a fresh bouquet of flowers in her arms"
-            },
-            {
-              "ja": "買い物袋を提げる",
-              "en": "carrying shopping bags"
             },
             {
               "ja": "風に吹かれる髪を押さえる",
@@ -3090,6 +3040,282 @@
             {
               "ja": "髪を触る",
               "en": "touching her hair"
+            }
+          ]
+        },
+        {
+          "name_ja": "右腕",
+          "items": [
+            {
+              "ja": "右手を下ろす",
+              "en": "right arm relaxed at her side"
+            },
+            {
+              "ja": "右手を上げる",
+              "en": "raising her right hand"
+            },
+            {
+              "ja": "右手を腰に当てる",
+              "en": "right hand on her hip"
+            },
+            {
+              "ja": "右手を頬に添える",
+              "en": "right hand touching her cheek"
+            },
+            {
+              "ja": "右手を胸に当てる",
+              "en": "right hand placed over her chest"
+            },
+            {
+              "ja": "右手を前に伸ばす",
+              "en": "reaching forward with her right hand"
+            },
+            {
+              "ja": "右手で髪に触れる",
+              "en": "right hand touching her hair"
+            },
+            {
+              "ja": "右手をポケットに入れる",
+              "en": "right hand in her pocket"
+            },
+            {
+              "ja": "右手であごに触れる",
+              "en": "right hand resting on her chin"
+            },
+            {
+              "ja": "右腕を曲げる",
+              "en": "her right arm bent at the elbow"
+            },
+            {
+              "ja": "右腕をまっすぐ伸ばす",
+              "en": "her right arm stretched out straight"
+            },
+            {
+              "ja": "右腕を横に広げる",
+              "en": "her right arm extended out to the side"
+            },
+            {
+              "ja": "右腕を背中に回す",
+              "en": "her right arm behind her back"
+            },
+            {
+              "ja": "右腕を高く上げる",
+              "en": "her right arm raised high above her head"
+            },
+            {
+              "ja": "右肘を曲げて上げる",
+              "en": "her right elbow bent with the forearm raised"
+            },
+            {
+              "ja": "右腕を斜め下に伸ばす",
+              "en": "her right arm extended diagonally downward"
+            },
+            {
+              "ja": "右腕を胸の前で曲げる",
+              "en": "her right arm bent in front of her chest"
+            }
+          ]
+        },
+        {
+          "name_ja": "右手",
+          "items": [
+            {
+              "ja": "右手を振る",
+              "en": "waving with her right hand"
+            },
+            {
+              "ja": "右手でピース",
+              "en": "making a peace sign with her right hand"
+            },
+            {
+              "ja": "右手で指さす",
+              "en": "pointing with her right index finger"
+            },
+            {
+              "ja": "右手のひらを開く",
+              "en": "her right hand open with the palm facing forward"
+            },
+            {
+              "ja": "右手のひらを上に向ける",
+              "en": "her right hand open with the palm facing up"
+            },
+            {
+              "ja": "右手の指を広げる",
+              "en": "her right hand with the fingers spread wide"
+            },
+            {
+              "ja": "右手を軽く握る",
+              "en": "her right hand loosely curled"
+            },
+            {
+              "ja": "右手で拳を握る",
+              "en": "her right hand clenched in a fist"
+            },
+            {
+              "ja": "右手でサムズアップ",
+              "en": "giving a thumbs up with her right hand"
+            },
+            {
+              "ja": "右手でOKサイン",
+              "en": "making an OK sign with her right hand"
+            },
+            {
+              "ja": "右手で人差し指を立てる",
+              "en": "her right index finger raised"
+            },
+            {
+              "ja": "右手の力を抜く",
+              "en": "her right hand relaxed and loose"
+            },
+            {
+              "ja": "右手で何かを持つ",
+              "en": "holding a small object in her right hand"
+            },
+            {
+              "ja": "右手で指ハート",
+              "en": "making a finger heart with her right hand"
+            },
+            {
+              "ja": "右手でものをつまむ",
+              "en": "pinching something small between the thumb and index finger of her right hand"
+            }
+          ]
+        },
+        {
+          "name_ja": "左腕",
+          "items": [
+            {
+              "ja": "左手を下ろす",
+              "en": "left arm relaxed at her side"
+            },
+            {
+              "ja": "左手を上げる",
+              "en": "raising her left hand"
+            },
+            {
+              "ja": "左手を腰に当てる",
+              "en": "left hand on her hip"
+            },
+            {
+              "ja": "左手を頬に添える",
+              "en": "left hand touching her cheek"
+            },
+            {
+              "ja": "左手を胸に当てる",
+              "en": "left hand placed over her chest"
+            },
+            {
+              "ja": "左手を前に伸ばす",
+              "en": "reaching forward with her left hand"
+            },
+            {
+              "ja": "左手で髪に触れる",
+              "en": "left hand touching her hair"
+            },
+            {
+              "ja": "左手をポケットに入れる",
+              "en": "left hand in her pocket"
+            },
+            {
+              "ja": "左手であごに触れる",
+              "en": "left hand resting on her chin"
+            },
+            {
+              "ja": "左腕を曲げる",
+              "en": "her left arm bent at the elbow"
+            },
+            {
+              "ja": "左腕をまっすぐ伸ばす",
+              "en": "her left arm stretched out straight"
+            },
+            {
+              "ja": "左腕を横に広げる",
+              "en": "her left arm extended out to the side"
+            },
+            {
+              "ja": "左腕を背中に回す",
+              "en": "her left arm behind her back"
+            },
+            {
+              "ja": "左腕を高く上げる",
+              "en": "her left arm raised high above her head"
+            },
+            {
+              "ja": "左肘を曲げて上げる",
+              "en": "her left elbow bent with the forearm raised"
+            },
+            {
+              "ja": "左腕を斜め下に伸ばす",
+              "en": "her left arm extended diagonally downward"
+            },
+            {
+              "ja": "左腕を胸の前で曲げる",
+              "en": "her left arm bent in front of her chest"
+            }
+          ]
+        },
+        {
+          "name_ja": "左手",
+          "items": [
+            {
+              "ja": "左手を振る",
+              "en": "waving with her left hand"
+            },
+            {
+              "ja": "左手でピース",
+              "en": "making a peace sign with her left hand"
+            },
+            {
+              "ja": "左手で指さす",
+              "en": "pointing with her left index finger"
+            },
+            {
+              "ja": "左手のひらを開く",
+              "en": "her left hand open with the palm facing forward"
+            },
+            {
+              "ja": "左手のひらを上に向ける",
+              "en": "her left hand open with the palm facing up"
+            },
+            {
+              "ja": "左手の指を広げる",
+              "en": "her left hand with the fingers spread wide"
+            },
+            {
+              "ja": "左手を軽く握る",
+              "en": "her left hand loosely curled"
+            },
+            {
+              "ja": "左手で拳を握る",
+              "en": "her left hand clenched in a fist"
+            },
+            {
+              "ja": "左手でサムズアップ",
+              "en": "giving a thumbs up with her left hand"
+            },
+            {
+              "ja": "左手でOKサイン",
+              "en": "making an OK sign with her left hand"
+            },
+            {
+              "ja": "左手で人差し指を立てる",
+              "en": "her left index finger raised"
+            },
+            {
+              "ja": "左手の力を抜く",
+              "en": "her left hand relaxed and loose"
+            },
+            {
+              "ja": "左手で何かを持つ",
+              "en": "holding a small object in her left hand"
+            },
+            {
+              "ja": "左手で指ハート",
+              "en": "making a finger heart with her left hand"
+            },
+            {
+              "ja": "左手でものをつまむ",
+              "en": "pinching something small between the thumb and index finger of her left hand"
             }
           ]
         }

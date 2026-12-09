@@ -89,12 +89,12 @@ class PromptPartsTest {
     private fun part(cat: String, ja: String) = cats.first { it.id == cat }.allParts.first { it.ja == ja }
 
     @Test fun loadsBundledParts() {
-        assertEquals(14, cats.size) // v3.2: 「表情・視線」は「人物」にまとめた
+        assertEquals(13, cats.size) // v3.4: 「仕草・動作」はポーズの動作にまとめた。v3.2: 「表情・視線」は「人物」にまとめた
         // v3.1: 同梱 1363（服装の「色」「素材」グループ69個を外した）＋ 服の部位×レイヤー部品（重複は除く）
-        assertEquals(1497, cats.sumOf { it.allParts.size }) // v3.3: ポーズ枠 +73・肌の色だけ +1・寝そべり系 -8
+        assertEquals(1553, cats.sumOf { it.allParts.size }) // v3.3: ポーズ枠 +73・肌の色だけ +1・寝そべり系 -8 → v3.4: 走る＋腕と手 +50・健全な寝そべり +6・仕草の重複 -1
         assertEquals(cats.sumOf { it.allParts.size }, cats.flatMap { it.allParts }.map { it.id }.toSet().size) // ID は重複しない
         assertFalse(cats.first { it.id == "pose" }.multi)
-        assertTrue(cats.first { it.id == "gesture" }.multi)
+        assertNull(cats.firstOrNull { it.id == "gesture" })
         assertEquals(7, PromptParts.defaultSelection(cats).size) // v3 で「1人だけ」が増えた
     }
 
@@ -103,7 +103,7 @@ class PromptPartsTest {
         var s = PromptParts.toggle(cats, emptySet(), pose[0])
         s = PromptParts.toggle(cats, s, pose[5])
         assertEquals(setOf(pose[5].id), s)
-        val g = cats.first { it.id == "gesture" }.allParts
+        val g = pose.filter { it.poseSlot == com.tsukimochi.comfyviewer.core.PoseSlot.ACTION }
         s = PromptParts.toggle(cats, s, g[0]); s = PromptParts.toggle(cats, s, g[1])
         assertTrue(s.containsAll(listOf(g[0].id, g[1].id, pose[5].id)))
         s = PromptParts.toggle(cats, s, g[0]) // もう一度タップで外れる

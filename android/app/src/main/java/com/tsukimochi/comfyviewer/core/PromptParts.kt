@@ -88,7 +88,8 @@ object PromptParts {
     fun parse(json: JSONObject, mergeModular: Boolean = true): List<PartCategory> {
         val cats = rootCategories(json) ?: return emptyList()
         // v3.2: 「表情・視線」は「人物」にまとめる
-        return PersonMeta.mergeExpression(parseRaw(cats, mergeModular))
+        // v3.4: 「仕草・動作」は「ポーズ」の動作の枠にまとめる
+        return PoseMeta.mergeGesture(PersonMeta.mergeExpression(parseRaw(cats, mergeModular)))
     }
 
     private fun parseRaw(cats: JSONArray, mergeModular: Boolean): List<PartCategory> {

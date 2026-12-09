@@ -820,15 +820,16 @@ class AppE2eTest : E2eBase() {
             // --- くわしく：姿勢・頭・腕・脚。入れると全身ポーズはプロンプトから外れる（止めない） ---
             compose.onNodeWithTag("poseMode:detail").performClick()
             assertEquals(com.tsukimochi.comfyviewer.core.PoseMode.DETAIL, pc.poseMode)
-            listOf("posture", "action", "head", "rarm", "larm", "legs").forEach { compose.onNodeWithTag("poseSlotBtn:$it").assertExists() }
+            val slots8 = listOf("posture", "action", "head", "legs", "rarm", "rhand", "larm", "lhand")
+            slots8.forEach { compose.onNodeWithTag("poseSlotBtn:$it").assertExists() }
             compose.onNodeWithTag("poseSlotBtn:whole").assertDoesNotExist()
             // 6つの枠ボタンは2行で、400dp からはみ出さない
-            val b = listOf("posture", "action", "head", "rarm", "larm", "legs").map { compose.onNodeWithTag("poseSlotBtn:$it").getBoundsInRoot() }
+            val b = slots8.map { compose.onNodeWithTag("poseSlotBtn:$it").getBoundsInRoot() }
             b.forEach { assertTrue("はみ出し $it", it.left.value >= 0f && it.right.value <= 400f) }
             assertEquals(2, b.map { it.top.value.toInt() / 8 }.distinct().size)
-            poseBtn("rarm"); clickPart("右手でピース")
+            poseBtn("rhand"); clickPart("右手でピース")
             poseBtn("larm"); clickPart("左手を腰に当てる")
-            poseBtn("rarm"); clickPart("右手を振る") // 右腕は1つだけ
+            poseBtn("rhand"); clickPart("右手を振る") // 右手は1つだけ
             assertFalse(pose.first { it.ja == "右手でピース" }.id in pc.selected)
             poseBtn("head"); clickPart("首をかしげる")
             a = pc.assembled()
@@ -862,11 +863,11 @@ class AppE2eTest : E2eBase() {
             compose.onNodeWithText("OK").performClick()
             assertTrue(pc.assembled(), pc.assembled().contains("blue skin"))
             top(); mk("skin", "filled").assertExists()
-            // 髪色：部品を選んでも ◯/● は出ない・🎨 も無い
+            // 髪色：v3.4 は選ぶと ◯（選んでる印）が出る。🎨 は無い（色は付けられない）
             pslot("haircolor")
             val hc = person.first { it.personSlot == PersonSlot.HAIR_COLOR }
             clickPart(hc.ja)
-            top(); mk("haircolor", "hollow").assertDoesNotExist(); mk("haircolor", "filled").assertDoesNotExist()
+            top(); mk("haircolor", "hollow").assertExists(); mk("haircolor", "filled").assertDoesNotExist()
             compose.onNodeWithTag("personColor").assertDoesNotExist()
             compose.onNodeWithContentDescription("閉じる").performClick()
         } finally {
@@ -903,6 +904,86 @@ class AppE2eTest : E2eBase() {
         assertTrue(File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "ComfyViewer/.nomedia").exists())
         assertArrayEquals(vm.store.fileOf(vm.store.find(first.key)!!).readBytes(), media.rows.values.single().file.readBytes())
         ui { compose.activity.onBackPressedDispatcher.onBackPressed() }
+    }
+
+    @Test fun t9d_v34_merged_actions_arm_hand_haircolor_migration() {
+        online()
+        waitFor("部品読み込み") { pc.loaded }
+        ui { pc.switchTemplate(TemplateRepo.BUILTIN); pc.updateView(PartView.CHIP); pc.reset(); pc.updatePoseMode(com.tsukimochi.comfyviewer.core.PoseMode.SIMPLE) }
+        waitFor("同梱") { pc.loaded && pc.templateId == TemplateRepo.BUILTIN }
+        assertNull(vm.parts.firstOrNull { it.id == "gesture" })
+        val pose = vm.parts.first { it.id == "pose" }.allParts
+        val person = vm.parts.first { it.id == "person" }.allParts
+
+        // --- v3.3 の保存（仕草・動作 / 右腕・右手 の ID・自作部品）を開くと、ポーズの動作・腕・手に引っ越して残る ---
+        val tiny = """{"categories":[{"id":"outfit","name_ja":"服装","multi":true,"groups":[{"name_ja":"私服","items":[{"ja":"白ブラウス","en":"a white blouse"}]}]}]}"""
+        ui { pc.importTemplateText(tiny, "tmp_v34.json") }
+        waitFor("別テンプレート") { pc.templateId != TemplateRepo.BUILTIN && pc.loaded }
+        val tmpId = pc.templateId
+        val old = setOf("gesture|その他の動作|ピアノを弾く", "gesture|持つ・触れる|買い物袋を提げる", "pose|右腕・右手|右手でピース", "pose|左腕・左手|左手を上げる")
+        pc.repo.saveSession(TemplateRepo.BUILTIN, com.tsukimochi.comfyviewer.data.PartsSession(old, setOf("gesture|その他の動作|ピアノを弾く"), emptyMap(), ""))
+        pc.repo.saveEdits(TemplateRepo.BUILTIN, com.tsukimochi.comfyviewer.core.PartEdits(added = listOf(
+            com.tsukimochi.comfyviewer.core.Part("u|gesture|手の位置・仕草|1", "gesture", "手の位置・仕草", "窓を指さす", "pointing at the window", custom = true))))
+        ui { pc.switchTemplate(TemplateRepo.BUILTIN) }
+        waitFor("同梱に戻る") { pc.templateId == TemplateRepo.BUILTIN && pc.selected.any { it.startsWith("pose|") } }
+        assertEquals(setOf("pose|その他の動作|ピアノを弾く", "pose|動作|買い物袋を持つ", "pose|右手|右手でピース", "pose|左腕|左手を上げる"), pc.selected)
+        assertEquals(setOf("pose|その他の動作|ピアノを弾く"), pc.disabled)
+        val mine = pc.parts.first { it.id == "pose" }.allParts.first { it.ja == "窓を指さす" }
+        assertEquals("u|pose|手の位置・仕草|1", mine.id); assertEquals(com.tsukimochi.comfyviewer.core.PoseSlot.ACTION, mine.poseSlot)
+        val asm = pc.assembled()
+        assertTrue(asm, asm.contains("carrying shopping bags") && asm.contains("making a peace sign with her right hand") && asm.contains("raising her left hand"))
+        assertFalse(asm, asm.contains("playing the piano")) // 一時OFFのまま
+        ui { pc.deleteTemplate(tmpId); pc.resetEdits(); pc.reset() }
+        waitFor("最初に戻す") { pc.loaded && pc.templateId == TemplateRepo.BUILTIN && pc.parts.flatMap { it.allParts }.none { it.custom } }
+
+        try {
+            compose.onNodeWithText(" 部品").performClick()
+            // 「仕草・動作」のタブは無い
+            compose.onAllNodesWithText("仕草・動作", substring = true).assertCountEquals(0)
+            tab("pose")
+            // 動作の枠に、前の仕草・動作のグループが並ぶ
+            poseBtn("action")
+            compose.onNodeWithText("動作 をえらんでるよ（いくつでも）").assertExists()
+            compose.onNodeWithTag("partsGrid").performScrollToNode(hasText("手の位置・仕草"))
+            compose.onNodeWithText("手の位置・仕草").assertExists()
+            clickPart("頬に手を添える"); clickPart("ピアノを弾く")
+            assertTrue(pc.assembled(), pc.assembled().contains("resting one hand softly against her cheek") && pc.assembled().contains("playing the piano"))
+            top(); shot("v34_01_action_merged.png")
+
+            // くわしく：腕と手が別の枠（右腕・右手・左腕・左手）
+            compose.onNodeWithTag("poseMode:detail").performClick()
+            val slots8 = listOf("posture", "action", "head", "legs", "rarm", "rhand", "larm", "lhand")
+            slots8.forEach { compose.onNodeWithTag("poseSlotBtn:$it").assertExists() }
+            val b = slots8.map { compose.onNodeWithTag("poseSlotBtn:$it").getBoundsInRoot() }
+            b.forEach { assertTrue("はみ出し $it", it.left.value >= 0f && it.right.value <= 400f) }
+            assertEquals(2, b.map { it.top.value.toInt() / 8 }.distinct().size)
+            poseBtn("rarm"); compose.onNodeWithText("右腕 をえらんでるよ（1つだけ）").assertExists(); clickPart("右腕を曲げる")
+            poseBtn("rhand"); compose.onNodeWithText("右手 をえらんでるよ（1つだけ）").assertExists(); clickPart("右手でピース")
+            poseBtn("larm"); clickPart("左腕を背中に回す")
+            poseBtn("lhand"); clickPart("左手で拳を握る")
+            val a = pc.assembled()
+            assertTrue(a, a.contains("her right arm bent at the elbow") && a.contains("making a peace sign with her right hand")
+                && a.contains("her left arm behind her back") && a.contains("her left hand clenched in a fist"))
+            assertTrue(a, a.indexOf("right arm bent") < a.indexOf("peace sign") && a.indexOf("peace sign") < a.indexOf("left arm behind"))
+            poseBtn("rhand"); top()
+            shot("v34_02_pose_detail_arm_hand.png")
+            // 右手の部品の一覧に 手の形が並ぶ
+            compose.onNodeWithTag("partsGrid").performScrollToNode(hasText("右手でサムズアップ"))
+            compose.onNodeWithText("右手でサムズアップ").assertExists()
+
+            // 髪色：◯（選んでる印）。🎨はなし
+            tab("person")
+            pslot("haircolor")
+            val hc = person.first { it.personSlot == com.tsukimochi.comfyviewer.core.PersonSlot.HAIR_COLOR }
+            top(); mk("haircolor", "hollow").assertDoesNotExist()
+            clickPart(hc.ja)
+            top(); mk("haircolor", "hollow").assertExists()
+            compose.onNodeWithTag("personColor").assertDoesNotExist()
+            shot("v34_03_haircolor_marker.png")
+            compose.onNodeWithContentDescription("閉じる").performClick()
+        } finally {
+            ui { pc.reset(); pc.updatePoseMode(com.tsukimochi.comfyviewer.core.PoseMode.SIMPLE) }
+        }
     }
 
     private fun jpg(seed: Int): ByteArray {

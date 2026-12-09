@@ -592,7 +592,7 @@ private fun PosePanel(vm: AppViewModel, slot: PoseSlot, onSlot: (PoseSlot) -> Un
             PoseMode.entries.forEach { m ->
                 FilterChip(selected = mode == m, onClick = { onMode(m) }, label = { Text(m.ja) }, modifier = Modifier.testTag("poseMode:" + m.id))
             }
-            Text(if (mode == PoseMode.SIMPLE) "全身ポーズを1つ（＋動作）" else "姿勢・頭・腕・脚を組み合わせる",
+            Text(if (mode == PoseMode.SIMPLE) "全身ポーズを1つ（＋動作）" else "姿勢・頭・腕・手・脚を組み合わせる",
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, maxLines = 2)
         }
         Text("${slot.ja} をえらんでるよ" + if (slot.single) "（1つだけ）" else "（いくつでも）",
@@ -608,7 +608,7 @@ private fun PosePanel(vm: AppViewModel, slot: PoseSlot, onSlot: (PoseSlot) -> Un
         // 決まりごとの説明だけ（止めたり警告したりはしない）
         val whole = pc.posePart(PoseSlot.WHOLE).lastOrNull()
         if (whole != null && pc.wholePoseOverridden()) Text(
-            "くわしくの部品（姿勢・頭・腕・脚）があるので、全身ポーズ「${whole.ja}」より優先するよ（全身ポーズは今はプロンプトに入らない・外すと戻る）",
+            "くわしくの部品（姿勢・頭・腕・手・脚）があるので、全身ポーズ「${whole.ja}」より優先するよ（全身ポーズは今はプロンプトに入らない・外すと戻る）",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.testTag("poseOverride"))
         else if (mode == PoseMode.SIMPLE && pc.posePart(PoseSlot.ACTION).isNotEmpty() && whole != null) Text(
             "全身ポーズに動作を重ねてるよ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
@@ -920,7 +920,7 @@ private fun ThumbGenPanel(vm: AppViewModel, c: ThumbGenConfig, onChange: (ThumbG
                     val def = OutfitMeta.thumbBase(PersonMeta.thumbCategory(sample), sample.zone, sample.layer, c.style)
                     val curText = pc.baseOverrides[key] ?: def
                     val label = (sample.slot?.label ?: (when (PersonMeta.thumbCategory(sample)) {
-                        PersonMeta.EXPRESSION -> "人物・表情と視線"; "pose_upper" -> "ポーズ・頭と腕"; else -> null
+                        PersonMeta.EXPRESSION -> "人物・表情と視線"; "pose_upper" -> "ポーズ・頭と腕と手"; PoseMeta.GESTURE -> "ポーズ・動作（旧 仕草）"; else -> null
                     }) ?: (cat?.nameJa ?: sample.categoryId)) + "（${n}件）"
                     OutlinedTextField(curText, { pc.setBaseOverride(key, if (it == def) null else it) }, label = { Text(label) }, minLines = 2, maxLines = 5,
                         enabled = !g.running, modifier = Modifier.fillMaxWidth().testTag("base:$key"),
