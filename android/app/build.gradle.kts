@@ -11,8 +11,8 @@ android {
         applicationId = "com.tsukimochi.comfyviewer"
         minSdk = 26
         targetSdk = 34
-        versionCode = 4
-        versionName = "3.1"
+        versionCode = 5
+        versionName = "3.2"
         // ML Kit 翻訳のネイティブライブラリが1ABIあたり約17MBあるので、スマホ(arm64)とエミュレータ(x86_64)だけ入れる
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
@@ -45,6 +45,8 @@ android {
             it.systemProperty("robolectric.graphicsMode", "NATIVE")
             // E2E（Robolectric＋ローカルのモック）は -Pe2e を付けたときだけ
             if (!project.hasProperty("e2e")) it.exclude("**/e2e/**")
+            // モックのポート（既定 8188。-PmockPort=8288 で変えられる。どちらも 127.0.0.1 だけ）
+            it.systemProperty("mock.port", (project.findProperty("mockPort") ?: "8188").toString())
             it.maxHeapSize = "3g"
         }
     }

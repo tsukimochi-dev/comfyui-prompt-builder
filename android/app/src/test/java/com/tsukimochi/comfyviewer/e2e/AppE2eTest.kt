@@ -35,6 +35,10 @@ import com.tsukimochi.comfyviewer.core.Zone
 import com.tsukimochi.comfyviewer.data.PartThumbs
 import com.tsukimochi.comfyviewer.data.TemplateRepo
 import com.tsukimochi.comfyviewer.ui.PartView
+import com.tsukimochi.comfyviewer.ui.PickerTuning
+import com.tsukimochi.comfyviewer.core.PersonSlot
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import com.tsukimochi.comfyviewer.ui.ThumbGenConfig
 import androidx.compose.ui.test.click
 import com.tsukimochi.comfyviewer.data.TransDir
@@ -218,6 +222,8 @@ class AppE2eTest : E2eBase() {
         assertTrue(vm.partSelection.any { it.endsWith("|1人だけ") })
         compose.onNodeWithText(" 部品").performClick()
         tab("person")
+        // v3.2: 人物は 髪・顔・体 の枠を選んでから（日本人・成人女性・アイドル風 は「体・雰囲気」）
+        compose.onNodeWithTag("pslotBtn:mood").performClick()
         compose.onNodeWithText("日本人").performClick()
         compose.onNodeWithText("成人女性").performClick()
         compose.onNodeWithText("アイドル風").performClick()
@@ -373,7 +379,10 @@ class AppE2eTest : E2eBase() {
         assertTrue("背が高すぎ ${b.maxOf { it.bottom.value } - b.minOf { it.top.value }}", b.maxOf { it.bottom.value } - b.minOf { it.top.value } <= 140f)
         // 選んでいる部品の名前と ● が出る
         compose.onNodeWithTag("slotBtn:" + OutfitSlot(Zone.UPPER, Layer.INNER).key).assertTextContains(ui1[1].ja, substring = true)
-        compose.onNodeWithTag("slotBtn:" + OutfitSlot(Zone.UPPER, Layer.INNER).key).assertTextContains("●", substring = true)
+        // v3.2: 色なしは ◯、何も選んでいない枠は印なし
+        compose.onNodeWithTag("mk:" + OutfitSlot(Zone.UPPER, Layer.INNER).key + ":hollow", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("mk:" + OutfitSlot(Zone.HEAD).key + ":hollow", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("mk:" + OutfitSlot(Zone.HEAD).key + ":filled", useUnmergedTree = true).assertDoesNotExist()
         shot("v31_01_outfit_compact.png")
 
         // 色・柄（下から出るシート）
@@ -387,6 +396,12 @@ class AppE2eTest : E2eBase() {
         compose.onNodeWithText("「${ui1[1].ja}」の色・柄・素材", useUnmergedTree = true).performScrollTo()
         shot("v31_02_style_sheet.png")
         compose.onNodeWithText("OK").performClick()
+        // v3.2: 色を付けた枠は、その色の ●
+        top()
+        compose.onNodeWithTag("mk:" + OutfitSlot(Zone.UPPER, Layer.INNER).key + ":filled", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("mk:" + OutfitSlot(Zone.UPPER, Layer.INNER).key + ":hollow", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("mk:" + OutfitSlot(Zone.LOWER, Layer.INNER).key + ":hollow", useUnmergedTree = true).assertExists()
+        shot("v32_02_outfit_markers.png")
         val styledEn = OutfitMeta.applyStyle(ui1[1].en, st)
         assertTrue(styledEn, styledEn.contains("pastel pink floral chiffon"))
 
@@ -646,6 +661,125 @@ class AppE2eTest : E2eBase() {
         // 部品の編集から1枚だけ消す
         ui { pc.deleteThumb(skirt, ThumbStyle.ITEM) }
         assertFalse(pc.thumbs.has(ThumbStyle.ITEM, skirt.ja))
+    }
+
+    // ---------------- v3.2 ----------------
+
+    private fun pslot(id: String) { top(); compose.onNodeWithTag("pslotBtn:$id").performClick() }
+    private fun mk(key: String, kind: String) = compose.onNodeWithTag("mk:$key:$kind", useUnmergedTree = true)
+
+    /** v3.2: 人物タブ（髪・顔・体の枠）・枠の印・タブの上の「えらんでる」・ジャンプして光らせる・旧 ID の引っ越し */
+    @Test fun t9b_v32_person_slots_markers_jump() {
+        online()
+        waitFor("部品読み込み") { pc.loaded }
+        ui { pc.switchTemplate(TemplateRepo.BUILTIN); pc.updateView(PartView.CHIP) }
+        waitFor("同梱") { pc.loaded && pc.templateId == TemplateRepo.BUILTIN }
+        assertNull(vm.parts.firstOrNull { it.id == "expression" })
+        val person = vm.parts.first { it.id == "person" }
+        fun pp(ja: String) = person.allParts.first { it.ja == ja }
+        val smile = pp("はにかむ顔"); val pony = pp("ポニーテール")
+
+        // --- v3.1 の保存（表情・視線の ID・自作部品）を開くと、人物に引っ越して残る ---
+        val tiny = """{"categories":[{"id":"outfit","name_ja":"服装","multi":true,"groups":[{"name_ja":"私服","items":[{"ja":"白ブラウス","en":"a white blouse"}]}]}]}"""
+        ui { pc.importTemplateText(tiny, "tmp_v32.json") }
+        waitFor("別テンプレート") { pc.templateId != TemplateRepo.BUILTIN && pc.loaded }
+        val tmpId = pc.templateId
+        pc.repo.saveSession(TemplateRepo.BUILTIN, com.tsukimochi.comfyviewer.data.PartsSession(
+            setOf("expression|表情|はにかむ顔", pony.id), setOf("expression|表情|はにかむ顔"), mapOf(pony.id to StyleMod(color = "pink")), ""))
+        pc.repo.saveEdits(TemplateRepo.BUILTIN, com.tsukimochi.comfyviewer.core.PartEdits(added = listOf(
+            com.tsukimochi.comfyviewer.core.Part("u|expression|視線|1", "expression", "視線", "窓辺を見る", "looking toward the windowsill", custom = true))))
+        ui { pc.switchTemplate(TemplateRepo.BUILTIN) }
+        waitFor("同梱に戻る") { pc.templateId == TemplateRepo.BUILTIN && smile.id in pc.selected }
+        assertEquals(setOf(smile.id, pony.id), pc.selected)
+        assertEquals(setOf(smile.id), pc.disabled)
+        assertEquals(StyleMod(color = "pink"), pc.styles[pony.id])
+        val mine = pc.parts.first { it.id == "person" }.allParts.first { it.ja == "窓辺を見る" }
+        assertEquals(PersonSlot.GAZE, mine.personSlot); assertEquals("u|person|視線|1", mine.id)
+        assertTrue(pc.assembled(), pc.assembled().contains("a pink high ponytail"))
+        ui { pc.deleteTemplate(tmpId); pc.resetEdits(); pc.reset() }
+        waitFor("最初に戻す") { pc.loaded && pc.templateId == TemplateRepo.BUILTIN && pc.parts.flatMap { it.allParts }.none { it.custom } }
+
+        PickerTuning.FLASH_MS = 600_000 // スクショ用に光ったままにする
+        try {
+            compose.onNodeWithText(" 部品").performClick()
+            tab("person")
+            compose.onNodeWithTag("personPanel").assertExists()
+            compose.onNodeWithText("髪・髪型 をえらんでるよ（いくつでも）").assertExists()
+            // 12の枠ボタンが 髪/顔/体 の3行で、400dp からはみ出さない
+            val b = PersonSlot.entries.map { compose.onNodeWithTag("pslotBtn:" + it.id).getBoundsInRoot() }
+            b.forEach { assertTrue("はみ出し $it", it.left.value >= 0f && it.right.value <= 400f) }
+            assertEquals("ボタンは3行", 3, b.map { it.top.value.toInt() / 8 }.distinct().size)
+            // 印：最初からオンの「1人だけ」がある雰囲気は ◯、髪型は印なし
+            mk("mood", "hollow").assertExists()
+            mk("hairstyle", "hollow").assertDoesNotExist(); mk("hairstyle", "filled").assertDoesNotExist()
+            // 髪型（いくつでも）→ ◯
+            clickPart(pony.ja)
+            assertTrue(pony.id in pc.selected)
+            top(); mk("hairstyle", "hollow").assertExists()
+            // 髪色の枠から、選んでいる髪型に色を付ける（色シートは色とトーンだけ）→ その色の ●
+            pslot("haircolor")
+            compose.onNodeWithText("体・雰囲気 をえらんでるよ（いくつでも）").assertDoesNotExist()
+            compose.onNodeWithTag("personColor").performClick()
+            compose.onNodeWithText("「${pony.ja}」の色").assertExists()
+            compose.onAllNodesWithText("素材").assertCountEquals(0)
+            compose.onAllNodesWithText("ピンク").onLast().performClick()
+            compose.onAllNodesWithText("淡い").onLast().performClick()
+            assertEquals(StyleMod(color = "pink", tone = "pastel"), pc.styles[pony.id])
+            compose.onNodeWithText("OK").performClick()
+            top(); mk("hairstyle", "filled").assertExists(); mk("hairstyle", "hollow").assertDoesNotExist()
+            mk("haircolor", "hollow").assertDoesNotExist()
+            // 表情は1つだけ（選び直すと入れ替わる）
+            val ex = person.allParts.filter { it.personSlot == PersonSlot.EXPRESSION }
+            pslot("expression")
+            clickPart(ex[0].ja); clickPart(ex[1].ja)
+            assertFalse(ex[0].id in pc.selected); assertTrue(ex[1].id in pc.selected)
+            // 目：🎨で瞳の色
+            pslot("eyes")
+            val eye = pp("たれ目")
+            clickPart(eye.ja)
+            top()
+            compose.onNodeWithTag("personColor").performClick()
+            compose.onAllNodesWithText("エメラルドグリーン").onLast().performScrollTo().performClick()
+            compose.onNodeWithText("OK").performClick()
+            assertTrue(pc.assembled(), pc.assembled().contains("emerald green " + eye.en))
+            // 選んでいる部品には ✓、タブの上に「えらんでる」
+            compose.onNodeWithText("✓ " + eye.ja, substring = true).assertExists()
+            top()
+            listOf(pony.ja, ex[1].ja, eye.ja, "1人だけ").forEach { compose.onNodeWithTag("curSel:$it").assertExists() }
+            mk("eyes", "filled").assertExists(); mk("expression", "hollow").assertExists(); mk("gaze", "hollow").assertDoesNotExist()
+            shot("v32_01_person_tab.png")
+
+            // ポーズ：タブの上に選んでいる部品。いちばん下の部品を選んで、上のストリップから飛ぶ
+            tab("pose")
+            val lastPose = vm.parts.first { it.id == "pose" }.allParts.last()
+            clickPart(lastPose.ja)
+            top()
+            compose.onNodeWithTag("curSel:" + lastPose.ja).assertExists()
+            compose.onNodeWithText("✓ えらんでる 1個", substring = true).assertExists()
+            shot("v32_04_pose_current_selection.png")
+            compose.onNodeWithTag("curSel:" + lastPose.ja).performClick()
+            waitFor("ジャンプして光る") { runCatching { compose.onNodeWithTag("flash:" + lastPose.ja).assertExists() }.isSuccess }
+            compose.onNodeWithTag("flash:" + lastPose.ja).assertIsDisplayed()
+            compose.onNodeWithTag("curSel").assertIsNotDisplayed() // 縦にスクロールしている
+
+            // 選択中タブから、別の枠（髪型）の部品へ：タブ・枠を切り替えて、スクロールして光る
+            compose.onAllNodesWithText("選択中", substring = true).onFirst().performScrollTo().performClick()
+            compose.onAllNodesWithText(pony.ja + "（淡いピンク）").onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            waitFor("髪型へジャンプ") { runCatching { compose.onNodeWithTag("flash:" + pony.ja).assertIsDisplayed() }.isSuccess }
+            top()
+            compose.onNodeWithText("髪・髪型 をえらんでるよ（いくつでも）").assertExists()
+            // 表情の深い部品へジャンプ（縦スクロール）
+            val deepEx = ex.last()
+            ui { pc.toggle(deepEx) }
+            compose.onAllNodesWithText("選択中", substring = true).onFirst().performScrollTo().performClick()
+            compose.onAllNodesWithText(deepEx.ja).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            waitFor("表情へジャンプ") { runCatching { compose.onNodeWithTag("flash:" + deepEx.ja).assertIsDisplayed() }.isSuccess }
+            shot("v32_03_jump_highlight.png")
+            compose.onNodeWithContentDescription("閉じる").performClick()
+        } finally {
+            PickerTuning.FLASH_MS = 1600
+            ui { pc.reset() }
+        }
     }
 
     private fun jpg(seed: Int): ByteArray {

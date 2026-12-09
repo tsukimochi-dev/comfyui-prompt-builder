@@ -25,6 +25,8 @@ data class Part(
     val layer: Layer? = null,
 ) {
     val slot: OutfitSlot? get() = if (categoryId == "outfit") OutfitSlot.of(this) else null
+    /** v3.2: 人物だけ：髪・顔・体の枠 */
+    val personSlot: PersonSlot? get() = if (categoryId == PersonMeta.PERSON) PersonMeta.slotOf(groupName, ja, en) else null
 }
 
 data class PartGroup(val name: String, val parts: List<Part>)
@@ -83,6 +85,11 @@ object PromptParts {
      */
     fun parse(json: JSONObject, mergeModular: Boolean = true): List<PartCategory> {
         val cats = rootCategories(json) ?: return emptyList()
+        // v3.2: 「表情・視線」は「人物」にまとめる
+        return PersonMeta.mergeExpression(parseRaw(cats, mergeModular))
+    }
+
+    private fun parseRaw(cats: JSONArray, mergeModular: Boolean): List<PartCategory> {
         return (0 until cats.length()).mapNotNull { ci ->
             val c = cats.optJSONObject(ci) ?: return@mapNotNull null
             val cid = c.optString("id").ifBlank { return@mapNotNull null }
@@ -191,6 +198,10 @@ object PromptParts {
             s = s - cat.allParts.filter { it.aspect == null }.map { it.id }.toSet()
         } else if (cat != null && part.categoryId == "outfit" && part.zone?.hasLayers == true) {
             s = s - cat.allParts.filter { it.zone == part.zone && it.layer == part.layer }.map { it.id }.toSet()
+        } else if (cat != null && part.personSlot?.single == true) {
+            // v3.2: 人物の 前髪・表情・視線・年齢 は枠ごとに1つ
+            val ps = part.personSlot
+            s = s - cat.allParts.filter { it.aspect == null && it.personSlot == ps }.map { it.id }.toSet()
         }
         return s + part.id
     }
@@ -217,7 +228,7 @@ object PromptParts {
             if (cat.id == "outfit") catParts = catParts.sortedBy { OutfitMeta.sortOrder(it) } // 安定ソート
             var wearingAdded = false
             for (p in catParts) {
-                var phrase = OutfitMeta.applyStyle(p.en, if (cat.id == "outfit") styles[p.id] else null)
+                var phrase = OutfitMeta.applyStyle(p.en, if (PersonMeta.styleable(p)) styles[p.id] else null)
                 if (phrase.isEmpty()) continue
                 if (cat.id == "outfit" && !wearingAdded) {
                     if (!Regex("^wearing\\b", RegexOption.IGNORE_CASE).containsMatchIn(phrase) && p.zone != Zone.ACCESSORY) phrase = "wearing $phrase"
@@ -258,7 +269,7 @@ object PromptParts {
             val peeled = OutfitMeta.peelStyle(noWear) ?: return null
             for (cand in peeled.first) {
                 val p = byEn[norm(cand)] ?: byEn["wearing " + norm(cand)]
-                if (p != null && p.categoryId == "outfit") return p to peeled.second
+                if (p != null && PersonMeta.styleable(p)) return p to peeled.second
             }
             return null
         }
@@ -283,9 +294,13 @@ object PromptParts {
      * 1つだけのカテゴリは入れ替え、いくつでも選べるカテゴリは「最初から入っている部品（品質の定番・1人だけ等）」以外の選択を入れ替える。
      * 服装は部位×レイヤーのルールに従う。
      */
-    fun pickRandom(cats: List<PartCategory>, selected: Set<String>, categoryId: String, rnd: kotlin.random.Random = kotlin.random.Random.Default): Pair<Set<String>, Part?> {
+    fun pickRandom(
+        cats: List<PartCategory>, selected: Set<String>, categoryId: String, rnd: kotlin.random.Random = kotlin.random.Random.Default,
+        /** v3.2: 人物は今の枠（髪型など）の中だけで入れ替える */
+        within: ((Part) -> Boolean)? = null,
+    ): Pair<Set<String>, Part?> {
         val cat = cats.firstOrNull { it.id == categoryId } ?: return selected to null
-        val candidates = cat.allParts.filter { it.aspect == null && !it.default }
+        val candidates = cat.allParts.filter { it.aspect == null && !it.default && (within == null || within(it)) }
         if (candidates.isEmpty()) return selected to null
         val pool = candidates.filter { it.id !in selected }.ifEmpty { candidates }
         val picked = pool[rnd.nextInt(pool.size)]
@@ -302,7 +317,7 @@ object PromptParts {
         if (q.isEmpty()) return emptyList()
         val words = q.split(Regex("\\s+"))
         return cats.flatMap { it.allParts }.filter { p ->
-            val hay = (p.ja + " " + p.en + " " + p.groupName + " " + (p.slot?.label ?: "") + " " + (p.slot?.shortLabel ?: "")).lowercase()
+            val hay = (p.ja + " " + p.en + " " + p.groupName + " " + (p.slot?.label ?: "") + " " + (p.slot?.shortLabel ?: "") + " " + (p.personSlot?.label ?: "")).lowercase()
             words.all { hay.contains(it) }
         }
     }

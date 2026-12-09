@@ -15,8 +15,23 @@ A native **Kotlin / Jetpack Compose** Android client for a **self-hosted [ComfyU
   <img src="docs/screenshots/05_history_viewer.png" width="23%" alt="Date-grouped history viewer">
   <img src="docs/screenshots/07_style_sheet_materials.png" width="23%" alt="Per-part style sheet with new materials">
 </p>
+<p align="center">
+  <img src="docs/screenshots/08_parts_person_slots.png" width="23%" alt="Character tab with hair / face / body slot buttons">
+  <img src="docs/screenshots/09_outfit_slot_markers.png" width="23%" alt="Slot markers: hollow circle or a dot in the chosen color">
+  <img src="docs/screenshots/11_pose_current_selection.png" width="23%" alt="Current selection shown at the top of a tab">
+  <img src="docs/screenshots/10_jump_highlight.png" width="23%" alt="Jumping to a selected part and highlighting it">
+</p>
 
 (Screenshots are produced by the automated Robolectric end-to-end test against the bundled mock ComfyUI server, so all images are neutral placeholder images.)
+
+## What's new in v3.2
+
+- **Character tab rebuilt as a slot picker**, the same way the outfit picker works: the old "Character" and "Expression / gaze" tabs are merged into one **Character** tab with three rows of slot buttons - **Hair** (hairstyle, bangs, hair color), **Face** (face features, eyes, expression, gaze, makeup) and **Body** (age, body type, skin, mood). Bangs, expression, gaze and age take one item each (picking another replaces it); the rest take several. No parts were dropped (334 character parts). The dice only shuffles the current slot.
+- **Hair and eye color from the color sheet** - give the chosen hairstyle or eyes any of the 29 colors (color + tone only), e.g. `a pastel pink high ponytail`. Restoring from an image brings the color back.
+- **Slot markers** on the outfit and character buttons: a hollow circle when a part is chosen without a color, a dot filled with the chosen color when it has one, nothing when the slot is empty.
+- **Every tab shows its current selection at the top** (pose, location, ...), and selected parts are check-marked in the list. Tapping a selected part (there or in the "Selected" tab) switches to its tab and slot, **scrolls to the part and briefly highlights it**.
+- Old saves are migrated automatically: selections, muted parts, your own added / edited / deleted parts from the old expression tab (`expression|...` ids) move to `person|...`. Imported templates with an expression category are merged the same way.
+- No conflict warnings or blocking between parts, on purpose. 14 categories, 1,431 parts in total (unchanged). Version 3.2 (versionCode 5); same debug signing key, so it installs over v3.1.
 
 ## What's new in v3.1
 
@@ -28,8 +43,9 @@ A native **Kotlin / Jetpack Compose** Android client for a **self-hosted [ComfyU
 
 ## Features
 
-- **Bilingual prompt parts** - **1,363 built-in parts** (1,431 with the modular outfit parts) in 15 categories (art style, character, outfit, pose, gesture, expression, location, season/time/weather, composition/camera, light/mood, color palette, props, interaction, effects, quality/negatives). Every part has a Japanese label and an English prompt fragment. Search, add, edit and delete your own, pick an aspect ratio and the image size follows, one-tap dice per category.
+- **Bilingual prompt parts** - **1,363 built-in parts** (1,431 with the modular outfit parts) in 14 categories (art style, character incl. expression / gaze, outfit, pose, gesture, location, season/time/weather, composition/camera, light/mood, color palette, props, interaction, effects, quality/negatives). Every part has a Japanese label and an English prompt fragment. Search, add, edit and delete your own, pick an aspect ratio and the image size follows, one-tap dice per category.
 - **Outfit picker: body part x layer** - three compact rows of buttons next to a small tappable silhouette - head / legs / accessories / full outfit, then the **outer / inner / base** layers of the upper body, then the same three for the lower body - with one item per slot. Each button shows the item you picked. Outfits are ordered correctly in the final prompt.
+- **Character picker: hair / face / body** (v3.2) - slot buttons for hairstyle, bangs, hair color, face, eyes, expression, gaze, makeup, age, body type, skin and mood, with hair and eye colors from the color sheet.
 - **Per-part style** - color (29), tone (5), pattern (8), sheerness (2) and material (19) for each outfit part, merged into natural English word order (e.g. `wearing a pastel pink floral chiffon t-shirt`). Temporarily mute a part without losing it.
 - **Part thumbnails** - show parts as chips or as medium / large thumbnails. Import thumbnail folders / zips, or **generate them in the app** through your own ComfyUI (stored small, inside the app only).
 - **Templates** - load other parts sets (same JSON format as `prompt-parts/merged.json`), switch and delete them; selections are remembered per template.
@@ -80,6 +96,7 @@ pip install aiohttp pillow
 python3 mock_server/mock_comfyui.py --output /tmp/mock_out --extra-history 60 --step-delay 0.2 &   # start fresh each run
 cd android
 ./gradlew testDebugUnitTest -Pe2e --tests '*AppE2eTest*'      # screenshots -> app/build/e2e-screenshots/
+# if port 8188 is busy: mock_comfyui.py --port 8288 ... and add -PmockPort=8288 (both stay on 127.0.0.1)
 ```
 
 `python3 mock_server/protocol_check.py` is a quick protocol smoke test. It runs the app's real UI on the JVM (Robolectric + Compose test) against the mock and also takes the screenshots in `docs/screenshots/`.
@@ -120,6 +137,15 @@ The bundled parts set is intentionally **all-ages / family-friendly** (everyday 
 
 > 個人プロジェクトです。Comfy Org / ComfyUI とは関係ありません。IssueやPRは歓迎ですが、対応できるときに対応します。
 
+### v3.2 の変更点
+
+- **人物タブを服装と同じ「枠えらび」に**：「人物」と「表情・視線」のタブを1つの **人物** タブにまとめて、**髪**（髪型・前髪・髪色）／**顔**（顔立ち・目・表情・視線・メイク）／**体**（年齢・体型・肌・雰囲気）の3行のボタンで枠を選んでから部品を選びます。前髪・表情・視線・年齢は1つだけ（選び直すと入れ替わる）、ほかはいくつでも。部品は1つも減っていません（人物334個）。🎲は今の枠の中だけ
+- **髪の色・瞳の色を色シートで**：選んでいる髪型や目に29色（色とトーン）を付けられます（`a pastel pink high ponytail` など）。画像から戻すと色も戻ります
+- **枠ボタンの印**：色なしで選んでいると ◯、色を付けるとその色の ●、何も選んでいない枠は印なし
+- **どのタブでも上に「えらんでる」**（ポーズや場所なども選んだものがすぐ分かる）。一覧の部品には ✓。選んだ部品をタップすると、そのタブ・枠に切り替えて **その部品までスクロールして少し光らせます**
+- 昔の保存は自動で引っ越し（旧「表情・視線」の選択・一時OFF・自作／修正／削除した部品の ID `expression|…` → `person|…`）。読み込んだテンプレートの表情カテゴリもまとめます
+- 部品どうしの矛盾チェック（警告・ブロック）はあえて入れていません。14分類・合計1,431個（変わらず）。バージョン 3.2（versionCode 5）。署名は同じなので v3.1 の上から上書きインストールできます
+
 ### v3.1 の変更点
 
 - 部品の検索欄のヒントを「部品をさがす」だけにして、スマホで1行に収まるように
@@ -130,8 +156,9 @@ The bundled parts set is intentionally **all-ages / family-friendly** (everyday 
 
 ### 主な機能
 
-- **日英の部品**：**同梱1,363個**（服の部位×レイヤー部品を含めて1,431個）・15分類。検索、自分での追加・修正・削除、縦横比を選ぶとサイズも決まる、カテゴリごとの🎲
+- **日英の部品**：**同梱1,363個**（服の部位×レイヤー部品を含めて1,431個）・14分類（v3.2 で表情・視線は人物にまとめた）。検索、自分での追加・修正・削除、縦横比を選ぶとサイズも決まる、カテゴリごとの🎲
 - **服の 部位×レイヤー**：小さなシルエットと **3行のボタン**（頭／脚／小物／全身、上半身の アウター／インナー／ベース、下半身の同じ3つ）で枠を選択。選んだ部品の名前がボタンに出て、1枠に1つだけ
+- **人物の 髪・顔・体の枠**（v3.2）：髪型・前髪・髪色・顔立ち・目・表情・視線・メイク・年齢・体型・肌・雰囲気のボタンで枠を選択。髪と瞳の色は色シートから
 - **部品ごとの 色（29）・トーン・柄・透け感・素材（19）**（自然な英語の語順で挿入）と、選んだまま一時OFF
 - **部品サムネ**：チップ／画像（中・大）表示。フォルダ・zip の取り込み、アプリの中での自動生成（ComfyUI 側の output に残さない設定あり）
 - **テンプレート**：別の部品セット（JSON）の読み込み・切り替え・削除

@@ -16,6 +16,9 @@ import com.tsukimochi.comfyviewer.core.OutfitSlot
 import com.tsukimochi.comfyviewer.core.Part
 import com.tsukimochi.comfyviewer.core.PartCategory
 import com.tsukimochi.comfyviewer.core.PartEdits
+import com.tsukimochi.comfyviewer.core.PersonMeta
+import com.tsukimochi.comfyviewer.core.PersonSlot
+import com.tsukimochi.comfyviewer.core.SlotMarker
 import com.tsukimochi.comfyviewer.core.PromptParts
 import com.tsukimochi.comfyviewer.core.StyleMod
 import com.tsukimochi.comfyviewer.core.ThumbStyle
@@ -47,6 +50,8 @@ data class ThumbGenConfig(
     val categoryId: String,
     /** 服装だけ：この枠（部位×レイヤー）の部品だけ。null = 服装ぜんぶ */
     val slot: OutfitSlot? = null,
+    /** v3.2: 人物だけ：この枠（髪型・表情など）の部品だけ。null = 人物ぜんぶ */
+    val personSlot: com.tsukimochi.comfyviewer.core.PersonSlot? = null,
     val style: ThumbStyle = ThumbStyle.MANNEQUIN,
     /** 3 / 5 / 10 / 0=すべて */
     val count: Int = 3,
@@ -123,8 +128,9 @@ class PartsController(
     private fun load(id: String, firstStart: Boolean = false) {
         scope.launch {
             val (b, e, ss, list) = withContext(Dispatchers.IO) {
-                val b = repo.load(id); val e = repo.loadEdits(id)
-                Quad(b, e, repo.loadSession(id), repo.list())
+                // v3.2: 旧「表情・視線」の ID（expression|…）は人物（person|…）へ引っ越し
+                val b = repo.load(id); val e = PersonMeta.migrateEdits(repo.loadEdits(id))
+                Quad(b, e, repo.loadSession(id)?.let(::migrateSession), repo.list())
             }
             base = b; edits = e; templates = list
             templateId = if (list.any { it.id == id }) id else TemplateRepo.BUILTIN
@@ -132,7 +138,7 @@ class PartsController(
             val valid = parts.flatMap { it.allParts }.map { it.id }.toSet()
             val session = ss ?: run {
                 // v2 からの引っ越し：前の選択 ＋ v3 で増えた最初からオンの部品（1人だけ）
-                val legacy = if (firstStart && id == TemplateRepo.BUILTIN) host.legacySelection() else null
+                val legacy = if (firstStart && id == TemplateRepo.BUILTIN) host.legacySelection()?.let(PersonMeta::migrateIds) else null
                 val defaults = PromptParts.defaultSelection(parts)
                 PartsSession(legacy?.let { it + defaults.filter { d -> d.startsWith("person|") && d.endsWith("|1人だけ") } } ?: defaults)
             }
@@ -143,6 +149,10 @@ class PartsController(
             loaded = true
         }
     }
+
+    private fun migrateSession(s: PartsSession) = PartsSession(
+        PersonMeta.migrateIds(s.selected), PersonMeta.migrateIds(s.disabled), PersonMeta.migrateKeys(s.styles), s.freeText,
+    )
 
     fun switchTemplate(id: String) {
         if (id == templateId) return
@@ -205,8 +215,8 @@ class PartsController(
 
     fun updateFreeText(t: String) { freeText = t; saveSession() }
 
-    fun random(categoryId: String): Part? {
-        val (next, picked) = PromptParts.pickRandom(parts, selected, categoryId)
+    fun random(categoryId: String, within: ((Part) -> Boolean)? = null): Part? {
+        val (next, picked) = PromptParts.pickRandom(parts, selected, categoryId, within = within)
         set(next)
         picked?.let { host.toast("🎲 「${it.ja}」にしたよ") }
         return picked
@@ -217,6 +227,10 @@ class PartsController(
     fun byId(id: String): Part? = parts.firstNotNullOfOrNull { c -> c.allParts.firstOrNull { it.id == id } }
     fun selectedParts(): List<Part> = parts.flatMap { it.allParts }.filter { it.id in selected }
     fun outfitPart(slot: OutfitSlot): List<Part> = selectedParts().filter { it.categoryId == "outfit" && OutfitSlot.of(it) == slot }
+    /** v3.2: 人物の枠で選んでいる部品 */
+    fun personPart(slot: PersonSlot): List<Part> = selectedParts().filter { it.personSlot == slot }
+    /** 枠ボタンの印（◯ / 色の ● / なし） */
+    fun markerOf(chosen: List<Part>): SlotMarker = PersonMeta.marker(chosen, styles)
 
     /** 画像のプロンプトから部品を戻す（戻らなかった文は「部品以外の文」へ） */
     fun restoreFrom(prompt: String): PromptParts.Restored {
@@ -323,7 +337,7 @@ class PartsController(
     }
 
     fun baseFor(p: Part, style: ThumbStyle): String =
-        baseOverrides[OutfitMeta.thumbBaseKey(p.categoryId, p.zone, p.layer, style)] ?: OutfitMeta.thumbBase(p.categoryId, p.zone, p.layer, style)
+        PersonMeta.thumbCategory(p).let { tc -> baseOverrides[OutfitMeta.thumbBaseKey(tc, p.zone, p.layer, style)] ?: OutfitMeta.thumbBase(tc, p.zone, p.layer, style) }
 
     /** 生成の対象（順番どおり） */
     fun genTargets(c: ThumbGenConfig): List<Part> {
@@ -333,6 +347,7 @@ class PartsController(
         val all = cat.allParts.filter { p ->
             p.aspect == null && p.en.isNotBlank() &&
                 (c.slot == null || p.categoryId != "outfit" || OutfitSlot.of(p) == c.slot) &&
+                (c.personSlot == null || p.personSlot == c.personSlot) &&
                 (!c.onlyMissing || !thumbs.has(c.style, p.ja))
         }
         return if (c.count > 0) all.take(c.count) else all

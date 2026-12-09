@@ -89,7 +89,7 @@ class PromptPartsTest {
     private fun part(cat: String, ja: String) = cats.first { it.id == cat }.allParts.first { it.ja == ja }
 
     @Test fun loadsBundledParts() {
-        assertEquals(15, cats.size)
+        assertEquals(14, cats.size) // v3.2: 「表情・視線」は「人物」にまとめた
         // v3.1: 同梱 1363（服装の「色」「素材」グループ69個を外した）＋ 服の部位×レイヤー部品（重複は除く）
         assertEquals(1431, cats.sumOf { it.allParts.size })
         assertEquals(cats.sumOf { it.allParts.size }, cats.flatMap { it.allParts }.map { it.id }.toSet().size) // ID は重複しない

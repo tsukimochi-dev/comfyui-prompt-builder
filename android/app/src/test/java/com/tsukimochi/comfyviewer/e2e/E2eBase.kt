@@ -30,7 +30,7 @@ import java.io.File
  */
 abstract class E2eBase {
     companion object {
-        const val MOCK = "http://127.0.0.1:8188"
+        val MOCK = "http://127.0.0.1:" + (System.getProperty("mock.port")?.toIntOrNull() ?: 8188)
         val SHOTS = File(System.getProperty("user.dir"), "build/e2e-screenshots").canonicalFile
         val http = OkHttpClient()
 

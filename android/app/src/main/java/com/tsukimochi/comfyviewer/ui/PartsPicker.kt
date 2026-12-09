@@ -47,6 +47,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
@@ -60,6 +63,10 @@ import com.tsukimochi.comfyviewer.core.OutfitMeta
 import com.tsukimochi.comfyviewer.core.OutfitSlot
 import com.tsukimochi.comfyviewer.core.Part
 import com.tsukimochi.comfyviewer.core.PartCategory
+import com.tsukimochi.comfyviewer.core.PersonMeta
+import com.tsukimochi.comfyviewer.core.PersonRow
+import com.tsukimochi.comfyviewer.core.PersonSlot
+import com.tsukimochi.comfyviewer.core.SlotMarker
 import com.tsukimochi.comfyviewer.core.PromptParts
 import com.tsukimochi.comfyviewer.core.StyleMod
 import com.tsukimochi.comfyviewer.core.StyleOption
@@ -68,6 +75,9 @@ import com.tsukimochi.comfyviewer.core.Zone
 import java.io.File
 
 private data class PartEditTarget(val part: Part?, val categoryId: String, val group: String)
+
+/** v3.2: ジャンプした部品を光らせる時間（テストでは長くする） */
+object PickerTuning { var FLASH_MS = 1600L }
 
 /**
  * プロンプト部品をえらぶ画面（全画面）。v3 では Dialog ではなく画面の上に重ねて出す
@@ -87,9 +97,32 @@ fun PartsPicker(vm: AppViewModel, onClose: () -> Unit) {
     var zoneId by rememberSaveable { mutableStateOf(Zone.UPPER.id) }
     var layerId by rememberSaveable { mutableStateOf(Layer.INNER.id) }
     val slot = Zone.of(zoneId)!!.let { z -> OutfitSlot(z, if (z.hasLayers) Layer.of(layerId) else null) }
+    // v3.2: 人物タブの枠（髪型・前髪・髪色 / 顔立ち・目・表情・視線・メイク / 年齢・体型・肌・雰囲気）
+    var personSlotId by rememberSaveable { mutableStateOf(PersonSlot.HAIRSTYLE.id) }
+    val pslot = PersonSlot.of(personSlotId) ?: PersonSlot.HAIRSTYLE
     val focusManager = LocalFocusManager.current
     val gridState = rememberLazyGridState()
-    LaunchedEffect(tab, query, zoneId, layerId) { gridState.scrollToItem(0) }
+    // v3.2: 選んだ部品へのジャンプ（タブを切り替えて、その部品まで縦にスクロールして少し光らせる）
+    var jumpTo by remember { mutableStateOf<String?>(null) }
+    var flashId by remember { mutableStateOf<String?>(null) }
+    val itemIndex = remember { HashMap<String, Int>() } // 部品 ID → グリッドの何番目の item にいるか
+    val chipY = remember { HashMap<String, Int>() }      // チップ表示：選んでいる部品の、グループの中での縦位置（px）
+    val jumpMargin = with(LocalDensity.current) { 48.dp.roundToPx() }
+    LaunchedEffect(tab, query, zoneId, layerId, personSlotId) { if (jumpTo == null) gridState.scrollToItem(0) }
+    LaunchedEffect(jumpTo) {
+        val id = jumpTo ?: return@LaunchedEffect
+        var idx: Int? = null
+        for (i in 0 until 40) { withFrameNanos { }; idx = itemIndex[id]; if (idx != null) break }
+        if (idx != null) {
+            gridState.scrollToItem(idx)
+            withFrameNanos { }; withFrameNanos { }
+            val y = chipY[id]
+            if (y != null && y > jumpMargin) gridState.scrollToItem(idx, y - jumpMargin)
+        }
+        flashId = id
+        jumpTo = null
+    }
+    LaunchedEffect(flashId) { if (flashId != null) { kotlinx.coroutines.delay(PickerTuning.FLASH_MS); flashId = null } }
 
     BackHandler {
         when {
@@ -105,6 +138,14 @@ fun PartsPicker(vm: AppViewModel, onClose: () -> Unit) {
     val aspect = remember(cats, sel, muted) { pc.aspectPart() }
     val results = remember(cats, query) { PromptParts.search(cats, query) }
     val cur: PartCategory? = if (tab >= 1) cats.getOrNull(tab - 1) else null
+    val jump: (Part) -> Unit = { p ->
+        query = ""
+        val i = cats.indexOfFirst { it.id == p.categoryId }
+        if (i >= 0) tab = i + 1
+        p.slot?.let { s -> zoneId = s.zone.id; s.layer?.let { layerId = it.id } }
+        p.personSlot?.let { personSlotId = it.id }
+        jumpTo = p.id
+    }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize()) {
@@ -155,15 +196,28 @@ fun PartsPicker(vm: AppViewModel, onClose: () -> Unit) {
                         modifier = Modifier.weight(1f).fillMaxWidth().testTag("partsGrid"),
                         contentPadding = PaddingValues(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        fun full(key: Any? = null, content: @Composable () -> Unit) = item(key = key, span = { GridItemSpan(maxLineSpan) }) { content() }
+                        itemIndex.clear()
+                        var n = 0
+                        fun full(key: Any? = null, content: @Composable () -> Unit) { item(key = key, span = { GridItemSpan(maxLineSpan) }) { content() }; n++ }
                         fun partsBlock(groupKey: String, list: List<Part>) {
-                            if (pc.view == PartView.CHIP) full(groupKey) {
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    list.forEach { p -> PartChip(p, p.id in sel, p.id in muted, pc.styles[p.id], { pc.toggle(p) }, { onPartLong(p) }) }
+                            if (pc.view == PartView.CHIP) {
+                                list.forEach { itemIndex.putIfAbsent(it.id, n) }
+                                full(groupKey) {
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        list.forEach { p ->
+                                            val on = p.id in sel
+                                            PartChip(p, on, p.id in muted, pc.styles[p.id], flash = p.id == flashId, onClick = { pc.toggle(p) }, onLongClick = { onPartLong(p) },
+                                                modifier = if (on) Modifier.onGloballyPositioned { chipY[p.id] = it.positionInParent().y.toInt() } else Modifier)
+                                        }
+                                    }
                                 }
-                            } else items(list.size, key = { i -> groupKey + "/" + list[i].id }) { i ->
-                                val p = list[i]
-                                PartCard(p, p.id in sel, p.id in muted, pc.styles[p.id], pc.thumbOf(p), pc.view == PartView.IMAGE_L, { pc.toggle(p) }, { onPartLong(p) })
+                            } else {
+                                list.forEachIndexed { i, p -> itemIndex.putIfAbsent(p.id, n + i) }
+                                items(list.size, key = { i -> groupKey + "/" + list[i].id }) { i ->
+                                    val p = list[i]
+                                    PartCard(p, p.id in sel, p.id in muted, pc.styles[p.id], pc.thumbOf(p), pc.view == PartView.IMAGE_L, flash = p.id == flashId, onClick = { pc.toggle(p) }, onLongClick = { onPartLong(p) })
+                                }
+                                n += list.size
                             }
                         }
                         when {
@@ -172,19 +226,36 @@ fun PartsPicker(vm: AppViewModel, onClose: () -> Unit) {
                                 partsBlock("search", results.take(300))
                             }
                             tab == 0 -> full("selected") {
-                                SelectedPanel(vm, onStyle = { styleTarget = it }, onJump = { p ->
-                                    val i = cats.indexOfFirst { it.id == p.categoryId }
-                                    if (i >= 0) tab = i + 1
-                                    p.slot?.let { s -> zoneId = s.zone.id; s.layer?.let { layerId = it.id } }
-                                })
+                                SelectedPanel(vm, onStyle = { styleTarget = it }, onJump = jump)
                             }
                             cur != null -> {
                                 full("head") {
-                                    CategoryHeader(cur, onRandom = { pc.random(cur.id) }, onGen = {
-                                        genConfig = ThumbGenConfig(cur.id, slot = if (cur.id == "outfit") slot else null, style = pc.thumbStyle)
+                                    CategoryHeader(cur, onRandom = {
+                                        if (cur.id == PersonMeta.PERSON) pc.random(cur.id) { it.personSlot == pslot } else pc.random(cur.id)
+                                    }, onGen = {
+                                        genConfig = ThumbGenConfig(cur.id, slot = if (cur.id == "outfit") slot else null,
+                                            personSlot = if (cur.id == PersonMeta.PERSON) pslot else null, style = pc.thumbStyle)
                                     })
                                 }
-                                if (cur.id == "outfit") {
+                                // v3.2: このタブで選んでいる部品を上に出す（タップでその部品へ）
+                                full("cursel") { CurrentSelStrip(cur.allParts.filter { it.id in sel }, pc, onTap = jump) }
+                                if (cur.id == PersonMeta.PERSON) {
+                                    full("person") {
+                                        PersonPanel(vm, pslot, onSlot = { personSlotId = it.id }, onStyle = { styleTarget = it })
+                                    }
+                                    val inSlot = cur.groups.map { g -> g.name to g.parts.filter { it.personSlot == pslot } }.filter { it.second.isNotEmpty() }
+                                    if (inSlot.isEmpty()) full("empty") {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text("この枠の部品はまだないよ", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                                            TextButton(onClick = { editing = PartEditTarget(null, cur.id, pslot.group) }, contentPadding = SmallPad) { Text("＋追加") }
+                                        }
+                                    }
+                                    inSlot.forEach { (gname, list) ->
+                                        val label = if (PersonMeta.slotOf(gname, "", "") == pslot || gname == pslot.ja) gname else "${pslot.ja}（$gname から）"
+                                        full("g-$gname") { GroupHeader(label, list.size) { editing = PartEditTarget(null, cur.id, PersonMeta.addGroupFor(pslot, gname)) } }
+                                        partsBlock("p-$gname", list)
+                                    }
+                                } else if (cur.id == "outfit") {
                                     full("outfit") {
                                         OutfitPanel(vm, cur, slot, onSlot = { s -> zoneId = s.zone.id; s.layer?.let { layerId = it.id } }, onStyle = { styleTarget = it })
                                     }
@@ -221,7 +292,7 @@ fun PartsPicker(vm: AppViewModel, onClose: () -> Unit) {
             }
 
             // ---- 重ねて出すもの ----
-            styleTarget?.let { p -> StyleSheet(p, pc.styles[p.id], onChange = { pc.setStyle(p, it) }, onClose = { styleTarget = null }) }
+            styleTarget?.let { p -> StyleSheet(p, pc.styles[p.id], colorOnly = p.categoryId != "outfit", onChange = { pc.setStyle(p, it) }, onClose = { styleTarget = null }) }
             genConfig?.let { c -> ThumbGenPanel(vm, c, onChange = { genConfig = it }, onClose = { genConfig = null }) }
         }
     }
@@ -248,6 +319,7 @@ private fun CategoryHeader(c: PartCategory, onRandom: () -> Unit, onGen: () -> U
         Text(
             when {
                 c.id == "outfit" -> "服装: 上半身・下半身はレイヤーごとに1つ（選び直すと入れ替わる）"
+                c.id == PersonMeta.PERSON -> "人物: 髪・顔・体の枠を選んでから部品を選んでね（🎲は今の枠だけ）"
                 !c.multi -> "${c.nameJa}: 1つだけ選べるよ（選び直すと入れ替わる）"
                 else -> "${c.nameJa}: いくつでも選べるよ"
             },
@@ -273,12 +345,12 @@ private fun partLabel(p: Part, selected: Boolean, style: StyleMod?): String =
         (if (p.custom) " ★" else if (p.edited) " ✎" else "") + (if (p.aspect != null) " ⬚" else "")
 
 @Composable
-private fun PartChip(p: Part, selected: Boolean, muted: Boolean, style: StyleMod?, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun PartChip(p: Part, selected: Boolean, muted: Boolean, style: StyleMod?, flash: Boolean = false, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
     Box(
-        Modifier.clip(RoundedCornerShape(8.dp))
-            .background(if (selected) cs.secondaryContainer else cs.surface)
-            .border(1.dp, if (selected) cs.secondary else cs.outlineVariant, RoundedCornerShape(8.dp))
+        modifier.then(if (flash) Modifier.testTag("flash:" + p.ja) else Modifier).clip(RoundedCornerShape(8.dp))
+            .background(if (flash) cs.tertiaryContainer else if (selected) cs.secondaryContainer else cs.surface)
+            .border(if (flash) 3.dp else 1.dp, if (flash) cs.tertiary else if (selected) cs.secondary else cs.outlineVariant, RoundedCornerShape(8.dp))
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 10.dp, vertical = 7.dp)
             .alpha(if (muted) 0.45f else 1f),
@@ -301,12 +373,12 @@ fun PartThumb(file: File?, label: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun PartCard(p: Part, selected: Boolean, muted: Boolean, style: StyleMod?, thumb: File?, large: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun PartCard(p: Part, selected: Boolean, muted: Boolean, style: StyleMod?, thumb: File?, large: Boolean, flash: Boolean = false, onClick: () -> Unit, onLongClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     Column(
-        Modifier.clip(RoundedCornerShape(10.dp))
-            .border(if (selected) 2.dp else 1.dp, if (selected) cs.primary else cs.outlineVariant, RoundedCornerShape(10.dp))
-            .background(if (selected) cs.secondaryContainer else cs.surface)
+        Modifier.then(if (flash) Modifier.testTag("flash:" + p.ja) else Modifier).clip(RoundedCornerShape(10.dp))
+            .border(if (flash) 3.dp else if (selected) 2.dp else 1.dp, if (flash) cs.tertiary else if (selected) cs.primary else cs.outlineVariant, RoundedCornerShape(10.dp))
+            .background(if (flash) cs.tertiaryContainer else if (selected) cs.secondaryContainer else cs.surface)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(4.dp)
             .alpha(if (muted) 0.45f else 1f),
@@ -339,9 +411,9 @@ private fun SelectedPanel(vm: AppViewModel, onStyle: (Part) -> Unit, onJump: (Pa
                 Column(Modifier.weight(1f).alpha(if (on) 1f else 0.5f)) {
                     Text(p.ja + (pc.styles[p.id]?.let { "（${it.labelJa()}）" } ?: ""), style = MaterialTheme.typography.bodyMedium,
                         textDecoration = if (on) null else TextDecoration.LineThrough)
-                    Text((catName[p.categoryId] ?: p.categoryId) + " › " + (p.slot?.label ?: p.groupName) + if (on) "" else "・OFF", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+                    Text((catName[p.categoryId] ?: p.categoryId) + " › " + (p.slot?.label ?: p.personSlot?.label ?: p.groupName) + if (on) "" else "・OFF", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
                 }
-                if (p.categoryId == "outfit") TextButton(onClick = { onStyle(p) }, contentPadding = SmallPad) { Text("🎨") }
+                if (PersonMeta.styleable(p)) TextButton(onClick = { onStyle(p) }, contentPadding = SmallPad) { Text("🎨") }
                 IconButton(onClick = { pc.toggle(p) }) { Icon(Icons.Filled.Clear, "外す") }
             }
         }
@@ -372,7 +444,8 @@ private fun OutfitPanel(vm: AppViewModel, cat: PartCategory, slot: OutfitSlot, o
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf(Zone.HEAD, Zone.FEET, Zone.ACCESSORY, Zone.FULL).forEach { z ->
                         val s = OutfitSlot(z)
-                        SlotButton(if (z == Zone.FULL) "全身" else z.ja, pc.outfitPart(s), slot == s, Modifier.weight(1f).testTag("slotBtn:" + s.key)) { onSlot(s) }
+                        val ch = pc.outfitPart(s)
+                        SlotButton(if (z == Zone.FULL) "全身" else z.ja, ch, slot == s, pc.markerOf(ch), "mk:" + s.key, Modifier.weight(1f).testTag("slotBtn:" + s.key)) { onSlot(s) }
                     }
                 }
                 listOf(Zone.UPPER, Zone.LOWER).forEach { z ->
@@ -381,7 +454,8 @@ private fun OutfitPanel(vm: AppViewModel, cat: PartCategory, slot: OutfitSlot, o
                             color = MaterialTheme.colorScheme.primary, modifier = Modifier.width(14.dp))
                         Layer.entries.forEach { l ->
                             val s = OutfitSlot(z, l)
-                            SlotButton(l.ja, pc.outfitPart(s), slot == s, Modifier.weight(1f).testTag("slotBtn:" + s.key)) { onSlot(s) }
+                            val ch = pc.outfitPart(s)
+                            SlotButton(l.ja, ch, slot == s, pc.markerOf(ch), "mk:" + s.key, Modifier.weight(1f).testTag("slotBtn:" + s.key)) { onSlot(s) }
                         }
                     }
                 }
@@ -402,9 +476,21 @@ private fun OutfitPanel(vm: AppViewModel, cat: PartCategory, slot: OutfitSlot, o
     }
 }
 
-/** 枠を選ぶ小さなボタン：名前（選んでいれば ●）と、いま選んでいる部品の名前（長いときは …） */
+/** 枠の印：色なし ◯ / 色あり その色の ● / 未選択 なし（v3.2） */
 @Composable
-private fun SlotButton(label: String, chosen: List<Part>, current: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun MarkerDot(m: SlotMarker, tag: String) {
+    val cs = MaterialTheme.colorScheme
+    when (m) {
+        SlotMarker.None -> {}
+        SlotMarker.Hollow -> Box(Modifier.padding(start = 3.dp).size(9.dp).border(1.5.dp, cs.primary, CircleShape).testTag("$tag:hollow"))
+        is SlotMarker.Filled -> Box(Modifier.padding(start = 3.dp).size(10.dp).clip(CircleShape).background(Color(m.argb))
+            .border(1.dp, cs.outline, CircleShape).testTag("$tag:filled"))
+    }
+}
+
+/** 枠を選ぶ小さなボタン：名前と印（◯ / 色の ●）と、いま選んでいる部品の名前（長いときは …） */
+@Composable
+private fun SlotButton(label: String, chosen: List<Part>, current: Boolean, marker: SlotMarker, markerTag: String, modifier: Modifier, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val p = chosen.lastOrNull()
     Column(
@@ -415,10 +501,76 @@ private fun SlotButton(label: String, chosen: List<Part>, current: Boolean, modi
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-            if (p != null) Text("●", fontSize = 9.sp, lineHeight = 12.sp, color = cs.primary, modifier = Modifier.padding(start = 2.dp))
+            MarkerDot(marker, markerTag)
         }
         Text((p?.ja ?: "なし") + if (chosen.size > 1) " +${chosen.size - 1}" else "", style = MaterialTheme.typography.labelSmall,
             color = if (p != null) cs.onSurface else cs.outline, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+// ---------------- v3.2: 人物（髪・顔・体の枠） ----------------
+
+@Composable
+private fun PersonPanel(vm: AppViewModel, slot: PersonSlot, onSlot: (PersonSlot) -> Unit, onStyle: (Part) -> Unit) {
+    val pc = vm.pc
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.testTag("personPanel")) {
+        Text("${slot.label} をえらんでるよ" + if (slot.single) "（1つだけ）" else "（いくつでも）",
+            style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        PersonRow.entries.forEach { r ->
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(r.ja, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary, modifier = Modifier.width(14.dp))
+                PersonSlot.inRow(r).forEach { s ->
+                    val ch = pc.personPart(s)
+                    SlotButton(s.ja, ch, slot == s, pc.markerOf(ch), "mk:" + s.id, Modifier.weight(1f).testTag("pslotBtn:" + s.id)) { onSlot(s) }
+                }
+            }
+        }
+        // 髪の色・瞳の色は部品ごとの色シートで（髪色の枠からも、選んでいる髪型に色を付けられる）
+        val colorFor = when (slot) {
+            PersonSlot.HAIRSTYLE, PersonSlot.BANGS, PersonSlot.HAIR_COLOR -> PersonSlot.HAIRSTYLE
+            PersonSlot.EYES -> PersonSlot.EYES
+            else -> null
+        }
+        if (colorFor != null) {
+            val target = pc.personPart(colorFor).lastOrNull()
+            if (target != null) OutlinedButton(onClick = { onStyle(target) }, contentPadding = SmallPad, modifier = Modifier.fillMaxWidth().testTag("personColor")) {
+                Text((if (colorFor == PersonSlot.EYES) "🎨 瞳の色（「${target.ja}」）" else "🎨 髪の色（「${target.ja}」）") +
+                    (pc.styles[target.id]?.let { "：${it.labelJa()}" } ?: ""), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            } else Text(if (colorFor == PersonSlot.EYES) "目を選ぶと、🎨で瞳の色も付けられるよ" else "髪型を選ぶと、🎨で好きな髪の色にもできるよ",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+        }
+    }
+}
+
+/** v3.2: そのタブで選んでいる部品（上に出す）。タップでその部品までスクロールして光らせる、✕で外す */
+@Composable
+private fun CurrentSelStrip(list: List<Part>, pc: PartsController, onTap: (Part) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(cs.secondaryContainer.copy(alpha = 0.35f)).padding(6.dp).testTag("curSel"),
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(if (list.isEmpty()) "このタブではまだ何も選んでないよ" else "✓ えらんでる ${list.size}個（タップでその部品へ）",
+            style = MaterialTheme.typography.labelSmall, color = if (list.isEmpty()) cs.outline else cs.onSurface)
+        if (list.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            list.forEach { p ->
+                val on = p.id !in pc.disabled
+                val where = p.slot?.shortLabel ?: p.personSlot?.ja
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(cs.surface).border(1.dp, cs.secondary, RoundedCornerShape(12.dp))
+                        .alpha(if (on) 1f else 0.5f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.clickable { onTap(p) }.padding(start = 8.dp, top = 3.dp, bottom = 3.dp).testTag("curSel:" + p.ja)) {
+                        if (where != null) Text("$where ", style = MaterialTheme.typography.labelSmall, color = cs.primary)
+                        Text(p.ja, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 160.dp),
+                            textDecoration = if (on) null else TextDecoration.LineThrough)
+                        pc.styles[p.id]?.color?.let { OutfitMeta.color(it) }?.let { c ->
+                            Box(Modifier.padding(start = 3.dp).size(9.dp).clip(CircleShape).background(Color(c.argb ?: 0xFF888888)).border(1.dp, cs.outline, CircleShape))
+                        }
+                    }
+                    Icon(Icons.Filled.Clear, "「${p.ja}」を外す", modifier = Modifier.padding(start = 2.dp, end = 4.dp).size(16.dp).clip(CircleShape).clickable { pc.toggle(p) })
+                }
+            }
+        }
     }
 }
 
@@ -480,7 +632,7 @@ private fun Silhouette(active: Zone, filled: Set<Zone>, onZone: (Zone) -> Unit, 
 // ---------------- 色・トーン・柄・透け感・素材（下から出るシート） ----------------
 
 @Composable
-private fun StyleSheet(p: Part, current: StyleMod?, onChange: (StyleMod?) -> Unit, onClose: () -> Unit) {
+private fun StyleSheet(p: Part, current: StyleMod?, colorOnly: Boolean = false, onChange: (StyleMod?) -> Unit, onClose: () -> Unit) {
     val s = current ?: StyleMod()
     BoxWithConstraints(Modifier.fillMaxSize().background(Color(0x88000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)) {
         // v3.1: 色・素材が増えたので、画面の高さの85%まで伸ばす（それ以上は中でスクロール）
@@ -491,7 +643,7 @@ private fun StyleSheet(p: Part, current: StyleMod?, onChange: (StyleMod?) -> Uni
         ) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.align(Alignment.CenterHorizontally).size(width = 36.dp, height = 4.dp).clip(CircleShape).background(MaterialTheme.colorScheme.outline))
-                Text("「${p.ja}」の色・柄・素材", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(if (colorOnly) "「${p.ja}」の色" else "「${p.ja}」の色・柄・素材", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(OutfitMeta.applyStyle(p.en, s), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                 Text("色", style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -506,9 +658,11 @@ private fun StyleSheet(p: Part, current: StyleMod?, onChange: (StyleMod?) -> Uni
                     }
                 }
                 StyleRow("トーン", OutfitMeta.TONES, s.tone) { onChange(s.copy(tone = it)) }
-                StyleRow("柄", OutfitMeta.PATTERNS, s.pattern) { onChange(s.copy(pattern = it)) }
-                StyleRow("透け感", OutfitMeta.SHEERS, s.sheer) { onChange(s.copy(sheer = it)) }
-                StyleRow("素材", OutfitMeta.MATERIALS, s.material) { onChange(s.copy(material = it)) }
+                if (!colorOnly) {
+                    StyleRow("柄", OutfitMeta.PATTERNS, s.pattern) { onChange(s.copy(pattern = it)) }
+                    StyleRow("透け感", OutfitMeta.SHEERS, s.sheer) { onChange(s.copy(sheer = it)) }
+                    StyleRow("素材", OutfitMeta.MATERIALS, s.material) { onChange(s.copy(material = it)) }
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = { onChange(null) }) { Text("なしに戻す") }
                     Spacer(Modifier.weight(1f))
@@ -540,7 +694,7 @@ private fun PartEditDialog(t: PartEditTarget, vm: AppViewModel, onDismiss: () ->
         title = { Text(if (t.part == null) "部品を追加" else "部品を直す") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("$catName › ${t.group}" + (t.part?.slot?.let { "（${it.label}）" } ?: ""), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Text("$catName › ${t.group}" + ((t.part?.slot?.label ?: t.part?.personSlot?.label)?.let { "（$it）" } ?: ""), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 OutlinedTextField(ja, { ja = it }, label = { Text("日本語（えらぶときの名前）") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(en, { en = it }, label = { Text("英語（そのままプロンプトに入る）") }, minLines = 2, maxLines = 5, modifier = Modifier.fillMaxWidth())
                 t.part?.aspect?.let { Text("縦横比 $it の部品（サイズを決める）", style = MaterialTheme.typography.bodySmall) }
@@ -614,7 +768,7 @@ private fun ThumbGenPanel(vm: AppViewModel, c: ThumbGenConfig, onChange: (ThumbG
     val targets = remember(c, pc.thumbsVersion, pc.parts) { pc.genTargets(c) }
     // このバッチで使うベースプロンプト（部品の部位ごとに違う）
     val bases = remember(targets, c.style, pc.baseOverrides) {
-        targets.groupBy { OutfitMeta.thumbBaseKey(it.categoryId, it.zone, it.layer, c.style) }
+        targets.groupBy { OutfitMeta.thumbBaseKey(PersonMeta.thumbCategory(it), it.zone, it.layer, c.style) }
             .map { (k, ps) -> Triple(k, ps.first(), ps.size) }
     }
     Surface(Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}, color = MaterialTheme.colorScheme.background) {
@@ -636,6 +790,10 @@ private fun ThumbGenPanel(vm: AppViewModel, c: ThumbGenConfig, onChange: (ThumbG
                     if (c.categoryId == "outfit") FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FilterChip(selected = c.slot == null, onClick = { onChange(c.copy(slot = null)) }, label = { Text("服装ぜんぶ") }, enabled = !g.running)
                         OutfitSlot.ALL.forEach { s -> FilterChip(selected = c.slot == s, onClick = { onChange(c.copy(slot = s)) }, label = { Text(s.shortLabel) }, enabled = !g.running) }
+                    }
+                    if (c.categoryId == PersonMeta.PERSON) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = c.personSlot == null, onClick = { onChange(c.copy(personSlot = null)) }, label = { Text("人物ぜんぶ") }, enabled = !g.running)
+                        PersonSlot.entries.forEach { s -> FilterChip(selected = c.personSlot == s, onClick = { onChange(c.copy(personSlot = s)) }, label = { Text(s.ja) }, enabled = !g.running) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("件数")
@@ -659,9 +817,9 @@ private fun ThumbGenPanel(vm: AppViewModel, c: ThumbGenConfig, onChange: (ThumbG
                     label = { Text("ステップ（空ならワークフローのまま）") }, singleLine = true, enabled = !g.running, modifier = Modifier.fillMaxWidth())
                 Text("ベースのプロンプト（{part} に部品の英語が入るよ・部品の部位ごとに自動で切り替え）", style = MaterialTheme.typography.labelLarge)
                 bases.forEach { (key, sample, n) ->
-                    val def = OutfitMeta.thumbBase(sample.categoryId, sample.zone, sample.layer, c.style)
+                    val def = OutfitMeta.thumbBase(PersonMeta.thumbCategory(sample), sample.zone, sample.layer, c.style)
                     val curText = pc.baseOverrides[key] ?: def
-                    val label = (sample.slot?.label ?: (cat?.nameJa ?: sample.categoryId)) + "（${n}件）"
+                    val label = (sample.slot?.label ?: (if (PersonMeta.thumbCategory(sample) == PersonMeta.EXPRESSION) "人物・表情と視線" else null) ?: (cat?.nameJa ?: sample.categoryId)) + "（${n}件）"
                     OutlinedTextField(curText, { pc.setBaseOverride(key, if (it == def) null else it) }, label = { Text(label) }, minLines = 2, maxLines = 5,
                         enabled = !g.running, modifier = Modifier.fillMaxWidth().testTag("base:$key"),
                         trailingIcon = if (pc.baseOverrides.containsKey(key)) ({ IconButton(onClick = { pc.setBaseOverride(key, null) }) { Text("↺") } }) else null)
