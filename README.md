@@ -41,8 +41,8 @@ A native **Kotlin / Jetpack Compose** Android client for a **self-hosted [ComfyU
 - **More running poses**: posture gets running / jogging / full sprint / light trot / sprint start / marathon-style, and whole-body poses get riverside jogging, park running, sprinting past, running while looking back and marathon runner.
 - **Hair color shows the circle marker again** when a part is selected (a "selected" mark). It still has no color button and takes no extra color.
 - **Arms and hands are separate slots**: right arm, right hand, left arm, left hand (detailed mode shows 8 slots in 2 rows of 4). **Arm = position and bend / extend** (17 parts each: bent, straight, out to the side, behind the back, raised, hand on hip...), **hand = hand shape** (15 parts each: open palm, palm up, spread fingers, loosely curled, fist, peace sign, pointing, thumbs up, OK sign, index finger up, relaxed, holding something, finger heart, pinching, waving). The old 12 + 12 parts were redistributed (9 arm + 3 hand per side) and old ids are migrated.
-- **Harmless lying / reclining poses are back** (lying down, looking at the sky, lying on grass, on the beach sand, reading while lying on her side, lying on her back). Anything bed- or bedroom-like stays out, and the safety test's banned words were updated accordingly.
-- 13 categories, 1,485 bundled parts, 1,553 with the outfit parts. Version 3.4 (versionCode 7); same debug signing key, so it installs over v3.3.
+- **Harmless lying / reclining poses are back** (lying down, looking at the sky, lying on grass, on the beach sand, reading while lying on her side, lying on her back). The other three removed in v3.3 (hugging a cushion, reclining sideways on a couch, looking at a smartphone while lying down) came back too after approval (2026-12-10); none of them mentions a bed or bedroom.
+- 13 categories, 1,488 bundled parts, 1,556 with the outfit parts. Version 3.4 (versionCode 7); same debug signing key, so it installs over v3.3.
 
 ## What's new in v3.3
 
@@ -72,7 +72,7 @@ A native **Kotlin / Jetpack Compose** Android client for a **self-hosted [ComfyU
 
 ## Features
 
-- **Bilingual prompt parts** - **1,485 built-in parts** (1,553 with the modular outfit parts) in 13 categories (art style, character incl. expression / gaze, outfit, pose incl. actions / gestures, location, season/time/weather, composition/camera, light/mood, color palette, props, interaction, effects, quality/negatives). Every part has a Japanese label and an English prompt fragment. Search, add, edit and delete your own, pick an aspect ratio and the image size follows, one-tap dice per category.
+- **Bilingual prompt parts** - **1,488 built-in parts** (1,556 with the modular outfit parts) in 13 categories (art style, character incl. expression / gaze, outfit, pose incl. actions / gestures, location, season/time/weather, composition/camera, light/mood, color palette, props, interaction, effects, quality/negatives). Every part has a Japanese label and an English prompt fragment. Search, add, edit and delete your own, pick an aspect ratio and the image size follows, one-tap dice per category.
 - **Outfit picker: body part x layer** - three compact rows of buttons next to a small tappable silhouette - head / legs / accessories / full outfit, then the **outer / inner / base** layers of the upper body, then the same three for the lower body - with one item per slot. Each button shows the item you picked. Outfits are ordered correctly in the final prompt.
 - **Character picker: hair / face / body** (v3.2) - slot buttons for hairstyle, bangs, hair color, face, eyes, expression, gaze, makeup, age, body type, skin and mood, with hair and eye colors from the color sheet.
 - **Per-part style** - color (29), tone (5), pattern (8), sheerness (2) and material (19) for each outfit part, merged into natural English word order (e.g. `wearing a pastel pink floral chiffon t-shirt`). Temporarily mute a part without losing it.
@@ -173,8 +173,8 @@ The bundled parts set is intentionally **all-ages / family-friendly** (everyday 
 - **走るポーズを追加**：姿勢に ランニング・ジョギング・全力疾走・軽く小走り・スプリントのスタート・マラソン風、全身ポーズに 河川敷をジョギングする・公園をランニングする・全力で駆け抜ける・走りながら振り返る・マラソンランナーのように走る
 - **髪色の ◯ を戻しました**（選んでる印。🎨は無し・追加の色は付けられません）
 - **腕と手を別の枠に**：右腕・右手・左腕・左手（くわしくは8枠を4つ×2行）。**腕＝位置・曲げ伸ばし**（各17個）、**手＝手の形**（各15個：手のひらを開く・拳・ピース・指さし・サムズアップ・OK など）。昔の12個ずつは腕9＋手3 に振り分け、旧 ID は引っ越します
-- **健全な寝そべり系のポーズを戻しました**（寝転ぶ・空を見る・芝生・砂浜・読書しながら横向き・仰向け）。ベッド・寝室っぽいものは入れていません
-- 分類13・同梱1,485個（服の部位×レイヤー部品を含めて1,553個）。バージョン 3.4（versionCode 7）。署名は同じなので v3.3 の上から上書きインストールできます
+- **健全な寝そべり系のポーズを戻しました**（寝転ぶ・空を見る・芝生・砂浜・読書しながら横向き・仰向け）。v3.3 で外した残りの3つ（クッションを抱えて寝そべる・ソファに横になってくつろぐ・寝転んでスマホを見る）も、OK をもらって戻しました（2026-12-10）。どれも英文にベッド・寝室の語はありません
+- 分類13・同梱1,488個（服の部位×レイヤー部品を含めて1,556個）。バージョン 3.4（versionCode 7）。署名は同じなので v3.3 の上から上書きインストールできます
 
 ### v3.3 の変更点
 - **ポーズタブを枠ボタン式に**。**かんたん / くわしく** で切り替え。かんたん＝**全身ポーズ**（1つだけ）＋**動作**（いくつでも・全身ポーズに重ねられる）。くわしく＝**姿勢・動作・頭・首・右腕・右手・左腕・左手・脚**（動作以外は1つだけ）。くわしくの部品（姿勢・頭・腕・脚）があると全身ポーズはプロンプトから外れます（くわしく優先）。全身ポーズは選んだまま残り、外すと戻ります。警告・ブロックはしません
@@ -203,7 +203,7 @@ The bundled parts set is intentionally **all-ages / family-friendly** (everyday 
 
 ### 主な機能
 
-- **日英の部品**：**同梱1,485個**（服の部位×レイヤー部品を含めて1,553個）・13分類（v3.2 で表情・視線は人物にまとめた）。検索、自分での追加・修正・削除、縦横比を選ぶとサイズも決まる、カテゴリごとの🎲
+- **日英の部品**：**同梱1,488個**（服の部位×レイヤー部品を含めて1,556個）・13分類（v3.2 で表情・視線は人物にまとめた）。検索、自分での追加・修正・削除、縦横比を選ぶとサイズも決まる、カテゴリごとの🎲
 - **服の 部位×レイヤー**：小さなシルエットと **3行のボタン**（頭／脚／小物／全身、上半身の アウター／インナー／ベース、下半身の同じ3つ）で枠を選択。選んだ部品の名前がボタンに出て、1枠に1つだけ
 - **人物の 髪・顔・体の枠**（v3.2）：髪型・前髪・髪色・顔立ち・目・表情・視線・メイク・年齢・体型・肌・雰囲気のボタンで枠を選択。髪と瞳の色は色シートから
 - **部品ごとの 色（29）・トーン・柄・透け感・素材（19）**（自然な英語の語順で挿入）と、選んだまま一時OFF

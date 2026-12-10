@@ -140,9 +140,10 @@ class V34Test {
 
     @Test fun innocentLyingPosesAreBackButNotBedroomOnes() {
         val ja = all.map { it.ja }.toSet()
-        listOf("寝転ぶ", "仰向けで空を見る", "仰向けに寝転ぶ", "芝生の上に寝転がる", "浜辺の砂浜に寝そべる", "読書しながら寝そべる").forEach { assertTrue(it, it in ja) }
+        listOf("寝転ぶ", "仰向けで空を見る", "仰向けに寝転ぶ", "芝生の上に寝転がる", "浜辺の砂浜に寝そべる", "読書しながら寝そべる",
+            // 2026-12-10 あっくん OK で戻した3つ
+            "クッションを抱えて寝そべる", "ソファに横になってくつろぐ", "寝転んでスマホを見る").forEach { assertTrue(it, it in ja) }
         assertEquals(PoseSlot.POSTURE, pp("姿勢", "寝転ぶ").poseSlot)
-        listOf("クッションを抱えて寝そべる", "ソファに横になってくつろぐ", "寝転んでスマホを見る").forEach { assertFalse(it, it in ja) }
         val txt = File("src/main/assets/prompt_parts.json").readText().lowercase()
         listOf("bedroom", "in bed", "on a bed", "on the bed", "ベッド", "寝室").forEach { assertFalse(it, txt.contains(it)) }
     }

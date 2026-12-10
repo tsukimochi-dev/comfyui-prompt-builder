@@ -91,7 +91,7 @@ class PromptPartsTest {
     @Test fun loadsBundledParts() {
         assertEquals(13, cats.size) // v3.4: 「仕草・動作」はポーズの動作にまとめた。v3.2: 「表情・視線」は「人物」にまとめた
         // v3.1: 同梱 1363（服装の「色」「素材」グループ69個を外した）＋ 服の部位×レイヤー部品（重複は除く）
-        assertEquals(1553, cats.sumOf { it.allParts.size }) // v3.3: ポーズ枠 +73・肌の色だけ +1・寝そべり系 -8 → v3.4: 走る＋腕と手 +50・健全な寝そべり +6・仕草の重複 -1
+        assertEquals(1556, cats.sumOf { it.allParts.size }) // v3.3: ポーズ枠 +73・肌の色だけ +1・寝そべり系 -8 → v3.4: 走る＋腕と手 +50・健全な寝そべり +6・仕草の重複 -1・残りの寝そべり +3
         assertEquals(cats.sumOf { it.allParts.size }, cats.flatMap { it.allParts }.map { it.id }.toSet().size) // ID は重複しない
         assertFalse(cats.first { it.id == "pose" }.multi)
         assertNull(cats.firstOrNull { it.id == "gesture" })

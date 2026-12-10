@@ -77,6 +77,10 @@ PUBLIC_RESTORE = [
     ("寝そべる・もたれる", "芝生の上に寝転がる", "lying back on green grass surrounded by wildflowers"),
     ("寝そべる・もたれる", "浜辺の砂浜に寝そべる", "reclining on warm coastal sand near the water's edge"),
     ("寝そべる・もたれる", "読書しながら寝そべる", "lying comfortably on her side reading an open book"),
+    # 2026-12-10 あっくん OK：v3.3 で外した残りの3つも戻す（英文にベッド・寝室の語はない）
+    ("寝そべる・もたれる", "クッションを抱えて寝そべる", "lying relaxed while hugging a soft throw pillow"),
+    ("寝そべる・もたれる", "ソファに横になってくつろぐ", "reclining sideways along a comfortable couch"),
+    ("寝そべる・もたれる", "寝転んでスマホを見る", "lying down looking at her smartphone"),
 ]
 
 def norm(s): return " ".join(s.lower().strip(" .,").split())
