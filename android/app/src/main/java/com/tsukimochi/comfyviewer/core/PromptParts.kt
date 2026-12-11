@@ -23,12 +23,16 @@ data class Part(
     /** 服装だけ：部位とレイヤー */
     val zone: Zone? = null,
     val layer: Layer? = null,
+    /** v3.5: 2人目の小物など、色シートが使える部品（JSON の colorable） */
+    val colorable: Boolean = false,
 ) {
     val slot: OutfitSlot? get() = if (categoryId == "outfit") OutfitSlot.of(this) else null
     /** v3.2: 人物だけ：髪・顔・体の枠 */
     val personSlot: PersonSlot? get() = if (categoryId == PersonMeta.PERSON) PersonMeta.slotOf(groupName, ja, en) else null
     /** v3.3: ポーズだけ：全身ポーズ・姿勢・動作・頭・首・腕・脚の枠 */
     val poseSlot: PoseSlot? get() = if (categoryId == PoseMeta.POSE && aspect == null) PoseMeta.slotOf(groupName, ja, en) else null
+    /** v3.5: 2人目・関わりの 2人目の枠（旧「すべて」は null） */
+    val interSlot: InterSlot? get() = SecondPerson.slotOf(this)
 }
 
 data class PartGroup(val name: String, val parts: List<Part>)
@@ -128,7 +132,7 @@ object PromptParts {
                     }
                     Part(id, cid, g.name, ja, en,
                         aspect = it.optStringOrNull("aspect")?.takeIf { a -> a.isNotBlank() },
-                        default = it.optBoolean("default", false), zone = zone, layer = if (zone?.hasLayers == true) layer ?: Layer.INNER else null)
+                        default = it.optBoolean("default", false), colorable = it.optBoolean("colorable", false), zone = zone, layer = if (zone?.hasLayers == true) layer ?: Layer.INNER else null)
                 }
                 PartGroup(g.name, parts)
             }
@@ -201,6 +205,10 @@ object PromptParts {
             // v3.3: ポーズは枠ごと（動作だけいくつでも。全身ポーズと動作は重ねられる）
             val ps = part.poseSlot!!
             if (ps.single) s = s - cat.allParts.filter { it.poseSlot == ps }.map { it.id }.toSet()
+        } else if (cat != null && part.interSlot?.single == true) {
+            // v3.5: 2人目の 相手・髪型・髪色・位置 は1つだけ
+            val isl = part.interSlot
+            s = s - cat.allParts.filter { it.interSlot == isl }.map { it.id }.toSet()
         } else if (cat != null && !cat.multi) {
             s = s - cat.allParts.filter { it.aspect == null }.map { it.id }.toSet()
         } else if (cat != null && part.categoryId == "outfit" && part.zone?.hasLayers == true) {
@@ -227,10 +235,14 @@ object PromptParts {
     fun assemble(
         cats: List<PartCategory>, selected: Set<String>, styles: Map<String, StyleMod>,
         disabled: Set<String>, freeText: String, separator: String = ", ",
+        /** v3.5: 「2人目を追加」が ON（OFF なら 2人目の部品は入れない＝今までと同じ） */
+        secondPerson: Boolean = false,
     ): String {
         val tokens = ArrayList<String>()
+        val second = if (secondPerson) cats.flatMap { it.allParts }.filter { it.id in selected && it.id !in disabled && it.interSlot != null } else emptyList()
         for (cat in cats) {
-            var catParts = cat.allParts.filter { it.id in selected && it.id !in disabled && it.aspect == null }
+            var catParts = cat.allParts.filter { it.id in selected && it.id !in disabled && it.aspect == null && it.interSlot == null }
+            if (second.isNotEmpty()) catParts = catParts.filterNot { it.categoryId == PersonMeta.PERSON && it.ja == SecondPerson.SOLO_JA }
             if (catParts.isEmpty()) continue
             if (cat.id == "outfit") catParts = catParts.sortedBy { OutfitMeta.sortOrder(it) } // 安定ソート
             if (cat.id == PoseMeta.POSE) catParts = PoseMeta.forPrompt(catParts) // v3.3: 姿勢 → 全身 → 動作 → 頭 → 腕 → 脚（くわしく優先）
@@ -247,7 +259,10 @@ object PromptParts {
         }
         val base = tokens.joinToString(separator)
         val extra = freeText.trim()
-        return when { extra.isEmpty() -> base; base.isEmpty() -> extra; else -> base + separator + extra }
+        val first = when { extra.isEmpty() -> base; base.isEmpty() -> extra; else -> base + separator + extra }
+        val block = SecondPerson.block(second, styles)
+        if (block.isEmpty()) return first
+        return if (first.isEmpty()) block else first.trimEnd().trimEnd('.', ',') + ". " + block
     }
 
     private fun norm(s: String) = s.trim().trimEnd('.', ',').trim().replace(Regex("\\s+"), " ").lowercase()

@@ -1,0 +1,137 @@
+[
+  {
+    "category": "interaction",
+    "group": "相手（性別・関係性）",
+    "items": [
+      { "ja": "同年代の女性", "en": "a young woman of similar age" },
+      { "ja": "年上の女性", "en": "an older, mature woman" },
+      { "ja": "小柄な女性", "en": "a petite young woman" },
+      { "ja": "同年代の男性", "en": "a young man of similar age" },
+      { "ja": "年上の男性", "en": "an older, mature man" },
+      { "ja": "親密な恋人", "en": "an affectionate romantic partner" },
+      { "ja": "気心の知れた親友", "en": "a close, trusted best friend" },
+      { "ja": "双子のような相手", "en": "a companion who looks like an identical twin" }
+    ]
+  },
+  {
+    "category": "interaction",
+    "group": "体格・身長差",
+    "items": [
+      { "ja": "かなり背が高い", "en": "noticeably taller than the first person" },
+      { "ja": "少し背が高い", "en": "slightly taller than the first person" },
+      { "ja": "ほぼ同じ身長", "en": "almost the same height as the first person" },
+      { "ja": "少し小柄", "en": "slightly shorter and more petite than the first person" },
+      { "ja": "かなり小柄", "en": "noticeably shorter and smaller in build" },
+      { "ja": "華奢・スレンダー", "en": "with a slender, delicate build" },
+      { "ja": "健康的でグラマー", "en": "with a curvy, healthy figure" },
+      { "ja": "がっしりした体格", "en": "with a broad-shouldered, sturdy build" }
+    ]
+  },
+  {
+    "category": "interaction",
+    "group": "髪型",
+    "items": [
+      { "ja": "ショートヘア", "en": "short, neat hair" },
+      { "ja": "丸みボブ", "en": "a soft, chin-length bob haircut" },
+      { "ja": "ミディアムヘア", "en": "shoulder-length medium hair" },
+      { "ja": "ロングストレート", "en": "long, silky straight hair" },
+      { "ja": "ゆるふわウェーブ", "en": "long, loose wavy hair" },
+      { "ja": "ポニーテール", "en": "hair tied up in a high ponytail" },
+      { "ja": "ハーフアップ", "en": "hair styled in a half-up, half-down look" },
+      { "ja": "お団子ヘア", "en": "hair gathered into a casual messy bun" },
+      { "ja": "ツインテール", "en": "hair styled in twin tails" },
+      { "ja": "爽やかな短髪", "en": "a clean, short-cropped hairstyle" }
+    ]
+  },
+  {
+    "category": "interaction",
+    "group": "髪色",
+    "items": [
+      { "ja": "黒髪", "en": "jet-black hair" },
+      { "ja": "ダークブラウン", "en": "deep dark-brown hair" },
+      { "ja": "栗色・ブラウン", "en": "warm chestnut-brown hair" },
+      { "ja": "アッシュブラウン", "en": "muted ash-brown hair" },
+      { "ja": "ミルクティー色", "en": "soft milky-beige hair" },
+      { "ja": "ブロンド・金髪", "en": "bright golden-blonde hair" },
+      { "ja": "銀髪・プラチナ", "en": "silvery-white platinum hair" },
+      { "ja": "ピンクベージュ", "en": "subtle dusty-pink beige hair" },
+      { "ja": "ネイビーブルー", "en": "deep midnight-blue hair" }
+    ]
+  },
+  {
+    "category": "interaction",
+    "group": "服装",
+    "items": [
+      { "ja": "カジュアルな私服", "en": "casual everyday streetwear", "colorable": true },
+      { "ja": "ゆったりニット", "en": "an oversized cozy knit sweater", "colorable": true },
+      { "ja": "シンプルなシャツ", "en": "a crisp, clean button-down shirt", "colorable": true },
+      { "ja": "フード付きパーカー", "en": "a relaxed pullover hoodie", "colorable": true },
+      { "ja": "上品なワンピース", "en": "an elegant, flowing one-piece dress", "colorable": true },
+      { "ja": "ジャケットスタイル", "en": "a tailored casual jacket over a simple top", "colorable": true },
+      { "ja": "ルームウェア", "en": "soft, comfortable loungewear", "colorable": true },
+      { "ja": "オフショルダー", "en": "an off-the-shoulder top showing bare shoulders", "colorable": true },
+      { "ja": "カーディガンコーデ", "en": "a soft knit cardigan layered over an inner top", "colorable": true },
+      { "ja": "スーツ・フォーマル", "en": "a sharp, well-fitted formal suit" }
+    ]
+  },
+  {
+    "category": "interaction",
+    "group": "表情・視線",
+    "items": [
+      { "ja": "相手を見て微笑む", "en": "looking warmly at the first person with a gentle smile" },
+      { "ja": "楽しそうに笑う", "en": "laughing brightly with genuine joy" },
+      { "ja": "少し照れた表情", "en": "blushing slightly with a shy, endearing expression" },
+      { "ja": "優しい眼差し", "en": "gazing affectionately with soft, tender eyes" },
+      { "ja": "甘えるような視線", "en": "looking up with a sweet, yearning gaze" },
+      { "ja": "カメラ目線で微笑む", "en": "looking directly toward the camera with a relaxed smile" },
+      { "ja": "驚いた顔", "en": "widening their eyes in playful surprise" },
+      { "ja": "穏やかに目を閉じる", "en": "closing their eyes peacefully with a serene smile" }
+    ]
+  },
+  {
+    "category": "interaction",
+    "group": "立ち位置・構図",
+    "items": [
+      { "ja": "隣に並んで立つ", "en": "standing side by side close together" },
+      { "ja": "向かい合う", "en": "facing each other directly at close range" },
+      { "ja": "後ろに寄り添う", "en": "standing just behind the first person, leaning in close" },
+      { "ja": "ベンチに並んで座る", "en": "sitting side by side on a bench together" },
+      { "ja": "テーブル越しに向かい合う", "en": "sitting across from each other at a small table" },
+      { "ja": "ソファでくつろぐ", "en": "relaxing close together on a plush sofa" },
+      { "ja": "背中合わせ", "en": "standing back-to-back in a trusting pose" },
+      { "ja": "肩越しに覗き込む", "en": "peeking playfully over the first person's shoulder" }
+    ]
+  },
+  {
+    "category": "interaction",
+    "group": "関わり・行動",
+    "items": [
+      { "ja": "楽しそうに話す", "en": "chatting happily and animatedly together" },
+      { "ja": "自然に手を繋ぐ", "en": "holding hands gently with intertwined fingers" },
+      { "ja": "腕を組んで歩く", "en": "walking closely arm-in-arm" },
+      { "ja": "肩を寄せ合う", "en": "leaning their shoulders affectionately against each other" },
+      { "ja": "後ろからハグ", "en": "wrapping their arms around the first person in a warm hug from behind" },
+      { "ja": "正面から抱き合う", "en": "embracing each other closely in a tender hug" },
+      { "ja": "頭を優しく撫でる", "en": "gently patting and stroking the first person's head" },
+      { "ja": "耳元で囁く", "en": "leaning in close to whisper softly near the first person's ear" },
+      { "ja": "頬にそっと触れる", "en": "resting a gentle hand softly against the first person's cheek" },
+      { "ja": "ひとつの傘に入る", "en": "sharing a single umbrella closely together" },
+      { "ja": "スマホを一緒に見る", "en": "looking closely at a smartphone screen together" },
+      { "ja": "乾杯してグラスを合わせる", "en": "clinking their glasses together in a cheerful toast" }
+    ]
+  },
+  {
+    "category": "interaction",
+    "group": "特徴・小物",
+    "items": [
+      { "ja": "黒縁メガネ", "en": "wearing stylish black-rimmed glasses" },
+      { "ja": "華奢なネックレス", "en": "wearing a delicate silver necklace" },
+      { "ja": "腕時計・ブレス", "en": "wearing a sleek wristwatch and subtle bracelet" },
+      { "ja": "カメラを首から下げる", "en": "carrying a vintage camera strapped around their neck" },
+      { "ja": "テイクアウトのカップ", "en": "holding a takeaway coffee cup in one hand" },
+      { "ja": "トートバッグ", "en": "carrying a casual canvas tote bag over their shoulder" },
+      { "ja": "花束を抱える", "en": "holding a small bouquet of fresh flowers" },
+      { "ja": "ヘッドホンを首にかける", "en": "wearing over-ear headphones resting around their neck" }
+    ]
+  }
+]

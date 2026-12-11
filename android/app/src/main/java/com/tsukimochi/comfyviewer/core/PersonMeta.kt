@@ -196,7 +196,7 @@ object PersonMeta {
 
     /** 部品の文（色付き）：服・髪・瞳は前に色、肌は後ろに「〜 skin」 */
     fun phrase(p: Part, style: StyleMod?): String =
-        if (p.personSlot == PersonSlot.SKIN) applySkin(p.en, style) else OutfitMeta.applyStyle(p.en, if (styleable(p)) style else null)
+        if (p.personSlot == PersonSlot.SKIN) applySkin(p.en, style) else if (p.interSlot != null) SecondPerson.phrase(p, style) else OutfitMeta.applyStyle(p.en, if (styleable(p)) style else null)
 
     // ---------------- 枠ボタンの印 ----------------
 
@@ -218,5 +218,5 @@ object PersonMeta {
         else PoseMeta.thumbCategory(p) ?: p.categoryId
 
     /** 色を付けられる部品か（服装は全部、人物は髪型・目・肌（肌は肌の色パレット）） */
-    fun styleable(p: Part): Boolean = p.categoryId == "outfit" || p.personSlot?.colorable == true
+    fun styleable(p: Part): Boolean = p.categoryId == "outfit" || p.personSlot?.colorable == true || SecondPerson.styleable(p)
 }

@@ -229,7 +229,12 @@ class PartsController(
         return picked
     }
 
-    fun assembled(): String = PromptParts.assemble(parts, selected, styles, disabled, freeText)
+    /** v3.5: 「2人目を追加」（OFF のときは 2人目の枠を畳んで、2人目の部品はプロンプトに入れない） */
+    var secondOn by mutableStateOf(host.prefs.getBoolean("second_person", false)); private set
+    fun updateSecondOn(on: Boolean) { secondOn = on; host.prefs.edit().putBoolean("second_person", on).apply() }
+    fun interPart(slot: com.tsukimochi.comfyviewer.core.InterSlot): List<Part> = selectedParts().filter { it.interSlot == slot }
+
+    fun assembled(): String = PromptParts.assemble(parts, selected, styles, disabled, freeText, secondPerson = secondOn)
     fun aspectPart(): Part? = PromptParts.selectedAspect(parts, selected - disabled)
     fun byId(id: String): Part? = parts.firstNotNullOfOrNull { c -> c.allParts.firstOrNull { it.id == id } }
     fun selectedParts(): List<Part> = parts.flatMap { it.allParts }.filter { it.id in selected }

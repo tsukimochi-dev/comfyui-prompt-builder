@@ -986,6 +986,67 @@ class AppE2eTest : E2eBase() {
         }
     }
 
+    @Test fun t9e_v35_second_person_toggle_slots_prompt() {
+        online()
+        waitFor("部品読み込み") { pc.loaded }
+        ui { pc.switchTemplate(TemplateRepo.BUILTIN); pc.updateView(PartView.CHIP); pc.reset(); pc.updateSecondOn(false) }
+        waitFor("同梱") { pc.loaded && pc.templateId == TemplateRepo.BUILTIN }
+        try {
+            compose.onNodeWithText(" 部品").performClick()
+            tab("interaction")
+            // OFF：枠は畳まれて、前からの「1人目の動き」だけ
+            compose.onNodeWithTag("secondToggle").assertExists()
+            compose.onNodeWithTag("islotBtn:partner").assertDoesNotExist()
+            compose.onNodeWithText("1人目の動き（相手といっしょ・従来）").assertExists()
+            clickPart("肩を並べて歩く")
+            val offText = pc.assembled()
+            assertTrue(offText, offText.contains("walking shoulder to shoulder with a companion") && offText.contains("alone in the frame"))
+            top(); shot("v35_01_off.png")
+            // ON：9つの枠
+            compose.onNodeWithTag("secondToggle").performClick()
+            waitFor("ON") { pc.secondOn }
+            val ids = listOf("partner", "build", "hair", "haircolor", "outfit", "face", "position", "action", "feature")
+            ids.forEach { compose.onNodeWithTag("islotBtn:$it").assertExists() }
+            val b = ids.map { compose.onNodeWithTag("islotBtn:$it").getBoundsInRoot() }
+            b.forEach { assertTrue("はみ出し $it", it.left.value >= 0f && it.right.value <= 400f) }
+            assertEquals(3, b.map { it.top.value.toInt() / 8 }.distinct().size)
+            assertEquals(offText, pc.assembled()) // まだ 2人目の部品が無いので同じ
+            fun ib(id: String) { top(); compose.onNodeWithTag("islotBtn:$id").performClick() }
+            ib("partner"); compose.onNodeWithText("2人目の相手 をえらんでるよ（1つだけ）").assertExists(); clickPart("彼氏")
+            ib("hair"); clickPart("短髪")
+            ib("haircolor"); top(); mk("inter-haircolor", "hollow").assertDoesNotExist()
+            clickPart("黒髪"); top(); mk("inter-haircolor", "hollow").assertExists()
+            compose.onNodeWithTag("interColor").assertDoesNotExist()
+            ib("outfit"); clickPart("スーツ")
+            top(); compose.onNodeWithTag("interColor").performClick()
+            compose.onNodeWithText("「スーツ」の色・柄・素材").assertExists()
+            compose.onNodeWithText("ネイビー").performScrollTo().performClick()
+            waitFor("色") { pc.styles.values.any { it.color == "navy" } }
+            compose.onNodeWithText("OK").performScrollTo().performClick()
+            top(); mk("inter-outfit", "filled").assertExists()
+            ib("position"); clickPart("左隣")
+            ib("action"); clickPart("自撮り")
+            val on = pc.assembled()
+            assertTrue(on, on.contains(". Two people in the frame. The second person is her boyfriend, a young man in his twenties."))
+            assertTrue(on, on.contains("The second person has short, neatly trimmed, jet black hair."))
+            assertTrue(on, on.contains("The second person is wearing a navy blue tailored business suit."))
+            assertTrue(on, on.contains("The two of them are taking a selfie together."))
+            assertTrue(on, on.contains("walking shoulder to shoulder with a companion") && !on.contains("alone in the frame"))
+            top(); shot("v35_02_on_slots.png")
+            ib("action"); compose.onNodeWithTag("partsGrid").performScrollToNode(hasText("1人目の動き（相手といっしょ・従来）"))
+            shot("v35_03_action_with_legacy.png")
+            // OFF に戻すと 2人目は入らない（選んだのは残る）
+            top(); compose.onNodeWithTag("secondToggle").performClick()
+            waitFor("OFF") { !pc.secondOn }
+            assertEquals(offText, pc.assembled())
+            compose.onNodeWithTag("secondOffNote").assertExists()
+            shot("v35_04_off_again.png")
+            compose.onNodeWithContentDescription("閉じる").performClick()
+        } finally {
+            ui { pc.reset(); pc.updateSecondOn(false) }
+        }
+    }
+
     private fun jpg(seed: Int): ByteArray {
         val bmp = android.graphics.Bitmap.createBitmap(280, 373, android.graphics.Bitmap.Config.ARGB_8888)
         val c = android.graphics.Canvas(bmp)

@@ -1,0 +1,180 @@
+[
+  {
+    "category": "interaction",
+    "group": "相手（性別・関係性）",
+    "items": [
+      { "ja": "彼氏", "en": "her boyfriend, a young man in his twenties" },
+      { "ja": "彼女", "en": "her girlfriend, a young woman in her twenties" },
+      { "ja": "夫", "en": "her husband, a man in his late twenties" },
+      { "ja": "妻", "en": "her wife, a woman in her late twenties" },
+      { "ja": "親友（女性）", "en": "her best friend, a cheerful woman in her twenties" },
+      { "ja": "男友達", "en": "a male friend of hers in his twenties" },
+      { "ja": "お姉さん", "en": "her older sister, an elegant woman in her late twenties" },
+      { "ja": "妹", "en": "her younger sister, a woman in her early twenties" },
+      { "ja": "お兄さん", "en": "her older brother, a man in his late twenties" },
+      { "ja": "弟", "en": "her younger brother, a man in his early twenties" },
+      { "ja": "先輩（男性）", "en": "her senior colleague, a man in his early thirties" },
+      { "ja": "先輩（女性）", "en": "her senior colleague, a woman in her early thirties" },
+      { "ja": "同僚（男性）", "en": "her coworker, a man in his twenties" },
+      { "ja": "同僚（女性）", "en": "her coworker, a woman in her twenties" },
+      { "ja": "幼なじみ（男性）", "en": "her childhood friend, a man in his twenties" },
+      { "ja": "幼なじみ（女性）", "en": "her childhood friend, a woman in her twenties" }
+    ]
+  },
+  {
+    "category": "interaction",
+    "group": "体格・身長差",
+    "items": [
+      { "ja": "頭ひとつ高い", "en": "taller than her by about a head" },
+      { "ja": "少し背が高い", "en": "slightly taller than her" },
+      { "ja": "同じくらいの背", "en": "about the same height as her" },
+      { "ja": "少し小柄", "en": "slightly shorter and more petite than her" },
+      { "ja": "長身すらり", "en": "with a tall and slender build" },
+      { "ja": "がっしり体型", "en": "with a sturdy, athletic build" },
+      { "ja": "筋肉質", "en": "with a muscular build" },
+      { "ja": "華奢", "en": "with a slim and delicate figure" },
+      { "ja": "グラマラス", "en": "with a soft and curvy figure" },
+      { "ja": "ふくよか", "en": "with a slightly plump and gentle build" }
+    ]
+  },
+  {
+    "category": "interaction",
+    "group": "髪型",
+    "items": [
+      { "ja": "短髪", "en": "short and neatly trimmed" },
+      { "ja": "ショートボブ", "en": "in a short bob cut" },
+      { "ja": "ロングストレート", "en": "long and straight" },
+      { "ja": "ポニーテール", "en": "tied up in a ponytail" },
+      { "ja": "ツインテール", "en": "in twin tails" },
+      { "ja": "お団子ヘア", "en": "tied up in a bun" },
+      { "ja": "ウェーブロング", "en": "long and softly wavy" },
+      { "ja": "三つ編み", "en": "in a braid" },
+      { "ja": "刈り上げ", "en": "with a clean undercut" },
+      { "ja": "ぱっつん前髪", "en": "with straight blunt bangs" },
+      { "ja": "センター分け", "en": "parted in the middle" },
+      { "ja": "サイドテール", "en": "tied in a side ponytail" },
+      { "ja": "ハーフアップ", "en": "in a half-up hairstyle" },
+      { "ja": "くせ毛ショート", "en": "short and tousled" }
+    ]
+  },
+  {
+    "category": "interaction",
+    "group": "髪色",
+    "items": [
+      { "ja": "黒髪", "en": "with jet black hair" },
+      { "ja": "ダークブラウン", "en": "with dark brown hair" },
+      { "ja": "ライトブラウン", "en": "with light brown hair" },
+      { "ja": "金髪", "en": "with blonde hair" },
+      { "ja": "銀髪", "en": "with silver hair" },
+      { "ja": "白髪", "en": "with white hair" },
+      { "ja": "赤髪", "en": "with red hair" },
+      { "ja": "ピンク髪", "en": "with pink hair" },
+      { "ja": "青髪", "en": "with blue hair" },
+      { "ja": "緑髪", "en": "with green hair" },
+      { "ja": "紫髪", "en": "with purple hair" },
+      { "ja": "オレンジ髪", "en": "with orange hair" }
+    ]
+  },
+  {
+    "category": "interaction",
+    "group": "服装",
+    "items": [
+      { "ja": "スーツ", "en": "wearing a tailored business suit", "colorable": true },
+      { "ja": "カジュアル", "en": "wearing a casual hoodie and jeans", "colorable": true },
+      { "ja": "ニットセーター", "en": "wearing an oversized cozy knit sweater", "colorable": true },
+      { "ja": "イブニングドレス", "en": "wearing an elegant evening dress", "colorable": true },
+      { "ja": "ワンピース", "en": "wearing a floral one-piece dress", "colorable": true },
+      { "ja": "制服風", "en": "wearing a neat uniform-style outfit", "colorable": true },
+      { "ja": "部屋着", "en": "wearing cozy loungewear", "colorable": true },
+      { "ja": "スポーツウェア", "en": "wearing sporty athletic wear", "colorable": true },
+      { "ja": "和服", "en": "wearing a traditional kimono", "colorable": true },
+      { "ja": "トレンチコート", "en": "wearing a long trench coat", "colorable": true },
+      { "ja": "シャツ", "en": "wearing a crisp button-up shirt", "colorable": true },
+      { "ja": "Tシャツ", "en": "wearing a plain T-shirt", "colorable": true },
+      { "ja": "レザージャケット", "en": "wearing a leather jacket", "colorable": true },
+      { "ja": "メイド服", "en": "wearing a classic maid outfit", "colorable": true },
+      { "ja": "執事風スーツ", "en": "wearing a butler-style suit", "colorable": true },
+      { "ja": "パジャマ", "en": "wearing soft pajamas", "colorable": true }
+    ]
+  },
+  {
+    "category": "interaction",
+    "group": "表情・視線",
+    "items": [
+      { "ja": "温かい笑顔", "en": "smiling warmly at her" },
+      { "ja": "照れ笑い", "en": "smiling shyly with a slight blush" },
+      { "ja": "眠そう", "en": "looking sleepy with half-closed eyes" },
+      { "ja": "愛おしそうな視線", "en": "gazing at her affectionately" },
+      { "ja": "真剣な表情", "en": "with a serious and focused expression" },
+      { "ja": "大笑い", "en": "laughing happily" },
+      { "ja": "驚き", "en": "looking surprised with wide eyes" },
+      { "ja": "穏やかな表情", "en": "with a calm and gentle expression" },
+      { "ja": "ウインク", "en": "winking playfully" },
+      { "ja": "目をそらす", "en": "looking away bashfully" },
+      { "ja": "遠くを見る", "en": "staring into the distance" },
+      { "ja": "目を閉じて微笑む", "en": "smiling softly with closed eyes" }
+    ]
+  },
+  {
+    "category": "interaction",
+    "group": "立ち位置・構図",
+    "items": [
+      { "ja": "左隣", "en": "standing on her left side" },
+      { "ja": "右隣", "en": "standing on her right side" },
+      { "ja": "隣に座る", "en": "sitting beside her" },
+      { "ja": "向かい側", "en": "facing her" },
+      { "ja": "少し後ろ", "en": "standing slightly behind her" },
+      { "ja": "寄り添う", "en": "standing close beside her" },
+      { "ja": "背中合わせ", "en": "standing back to back with her" },
+      { "ja": "離れて見守る", "en": "a little apart, watching over her" },
+      { "ja": "肩が触れる距離", "en": "close enough for their shoulders to touch" },
+      { "ja": "手前側", "en": "in the foreground beside her" }
+    ]
+  },
+  {
+    "category": "interaction",
+    "group": "関わり・行動",
+    "items": [
+      { "ja": "手をつないで歩く", "en": "holding hands while walking together" },
+      { "ja": "ベンチで並んで座る", "en": "sitting side by side on a bench together" },
+      { "ja": "相合傘", "en": "sharing an umbrella in the rain" },
+      { "ja": "優しくハグ", "en": "hugging her gently" },
+      { "ja": "頭をなでる", "en": "patting her head affectionately" },
+      { "ja": "自撮り", "en": "taking a selfie together" },
+      { "ja": "プレゼントを渡す", "en": "giving her a small gift box" },
+      { "ja": "ハイタッチ", "en": "high-fiving each other" },
+      { "ja": "腕を組んで散歩", "en": "linking arms while strolling together" },
+      { "ja": "ケーキをあーん", "en": "feeding her a bite of cake" },
+      { "ja": "一緒に読書", "en": "reading a book together" },
+      { "ja": "夕日を眺める", "en": "watching the sunset together" },
+      { "ja": "一緒にダンス", "en": "dancing together" },
+      { "ja": "乾杯", "en": "toasting with glasses of juice" },
+      { "ja": "荷物を持つ", "en": "carrying her bag for her" },
+      { "ja": "マフラーを直す", "en": "adjusting her scarf gently" },
+      { "ja": "カメラに手を振る", "en": "waving at the camera together" },
+      { "ja": "頭を寄せ合う", "en": "leaning their heads together" },
+      { "ja": "一緒にゲーム", "en": "playing a game together" },
+      { "ja": "肩を組む", "en": "with an arm around her shoulder" }
+    ]
+  },
+  {
+    "category": "interaction",
+    "group": "特徴・小物",
+    "items": [
+      { "ja": "丸眼鏡", "en": "wearing round glasses" },
+      { "ja": "キャップ", "en": "wearing a cap", "colorable": true },
+      { "ja": "ネクタイ", "en": "wearing a necktie", "colorable": true },
+      { "ja": "ピアス", "en": "with small earrings" },
+      { "ja": "そばかす", "en": "with light freckles" },
+      { "ja": "口元のほくろ", "en": "with a beauty mark near the lip" },
+      { "ja": "マフラー", "en": "wearing a scarf", "colorable": true },
+      { "ja": "リュック", "en": "carrying a backpack", "colorable": true },
+      { "ja": "首掛けヘッドホン", "en": "wearing headphones around the neck", "colorable": true },
+      { "ja": "腕時計", "en": "wearing a wristwatch" },
+      { "ja": "スマホを持つ", "en": "holding a smartphone" },
+      { "ja": "髪リボン", "en": "with a ribbon in the hair", "colorable": true },
+      { "ja": "チョーカー", "en": "wearing a choker", "colorable": true },
+      { "ja": "小さなタトゥー", "en": "with a small tattoo on the arm" }
+    ]
+  }
+]

@@ -58,7 +58,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.tsukimochi.comfyviewer.core.InterSlot
 import com.tsukimochi.comfyviewer.core.Layer
+import com.tsukimochi.comfyviewer.core.SecondPerson
 import com.tsukimochi.comfyviewer.core.OutfitMeta
 import com.tsukimochi.comfyviewer.core.OutfitSlot
 import com.tsukimochi.comfyviewer.core.Part
@@ -106,6 +108,9 @@ fun PartsPicker(vm: AppViewModel, onClose: () -> Unit) {
     // v3.3: ポーズタブの枠（かんたん: 全身ポーズ・動作 / くわしく: 姿勢・動作・頭・首・右腕・左腕・脚）
     var poseSlotId by rememberSaveable { mutableStateOf(if (pc.poseMode == PoseMode.SIMPLE) PoseSlot.WHOLE.id else PoseSlot.POSTURE.id) }
     val poseSlot = (PoseSlot.of(poseSlotId) ?: PoseSlot.WHOLE).let { s -> if (s.inMode(pc.poseMode)) s else PoseSlot.rows(pc.poseMode)[0][0] }
+    // v3.5: 2人目・関わりタブの枠
+    var interSlotId by rememberSaveable { mutableStateOf(InterSlot.PARTNER.id) }
+    val islot = InterSlot.of(interSlotId) ?: InterSlot.PARTNER
     val focusManager = LocalFocusManager.current
     val gridState = rememberLazyGridState()
     // v3.2: 選んだ部品へのジャンプ（タブを切り替えて、その部品まで縦にスクロールして少し光らせる）
@@ -114,7 +119,7 @@ fun PartsPicker(vm: AppViewModel, onClose: () -> Unit) {
     val itemIndex = remember { HashMap<String, Int>() } // 部品 ID → グリッドの何番目の item にいるか
     val chipY = remember { HashMap<String, Int>() }      // チップ表示：選んでいる部品の、グループの中での縦位置（px）
     val jumpMargin = with(LocalDensity.current) { 48.dp.roundToPx() }
-    LaunchedEffect(tab, query, zoneId, layerId, personSlotId, poseSlot) { if (jumpTo == null) gridState.scrollToItem(0) }
+    LaunchedEffect(tab, query, zoneId, layerId, personSlotId, poseSlot, interSlotId) { if (jumpTo == null) gridState.scrollToItem(0) }
     LaunchedEffect(jumpTo) {
         val id = jumpTo ?: return@LaunchedEffect
         var idx: Int? = null
@@ -140,7 +145,7 @@ fun PartsPicker(vm: AppViewModel, onClose: () -> Unit) {
 
     val sel = pc.selected
     val muted = pc.disabled
-    val assembled = remember(cats, sel, muted, pc.styles, pc.freeText) { pc.assembled() }
+    val assembled = remember(cats, sel, muted, pc.styles, pc.freeText, pc.secondOn) { pc.assembled() }
     val aspect = remember(cats, sel, muted) { pc.aspectPart() }
     val results = remember(cats, query) { PromptParts.search(cats, query) }
     val cur: PartCategory? = if (tab >= 1) cats.getOrNull(tab - 1) else null
@@ -150,6 +155,7 @@ fun PartsPicker(vm: AppViewModel, onClose: () -> Unit) {
         if (i >= 0) tab = i + 1
         p.slot?.let { s -> zoneId = s.zone.id; s.layer?.let { layerId = it.id } }
         p.personSlot?.let { personSlotId = it.id }
+        p.interSlot?.let { if (!pc.secondOn) pc.updateSecondOn(true); interSlotId = it.id }
         p.poseSlot?.let { ps -> pc.updatePoseMode(PoseMeta.modeFor(ps, pc.poseMode)); poseSlotId = ps.id }
         jumpTo = p.id
     }
@@ -241,6 +247,7 @@ fun PartsPicker(vm: AppViewModel, onClose: () -> Unit) {
                                         when (cur.id) {
                                             PersonMeta.PERSON -> pc.random(cur.id) { it.personSlot == pslot }
                                             PoseMeta.POSE -> pc.random(cur.id) { it.poseSlot == poseSlot }
+                                            SecondPerson.CAT -> if (pc.secondOn) pc.random(cur.id) { it.interSlot == islot } else pc.random(cur.id) { it.interSlot == null }
                                             else -> pc.random(cur.id)
                                         }
                                     }, onGen = {
@@ -268,6 +275,26 @@ fun PartsPicker(vm: AppViewModel, onClose: () -> Unit) {
                                         val label = if (PoseMeta.slotOf(gname, "", "") == poseSlot) gname else "${poseSlot.ja}（$gname から）"
                                         full("g-$gname") { GroupHeader(label, list.size) { editing = PartEditTarget(null, cur.id, PoseMeta.addGroupFor(poseSlot, gname)) } }
                                         partsBlock("p-$gname", list)
+                                    }
+                                } else if (cur.id == SecondPerson.CAT) {
+                                    full("inter") { InterPanel(vm, islot, onSlot = { interSlotId = it.id }, onStyle = { styleTarget = it }) }
+                                    val legacy = cur.groups.filter { g -> g.parts.any { it.interSlot == null } }.map { g -> g.name to g.parts.filter { it.interSlot == null } }
+                                    if (pc.secondOn) {
+                                        val inSlot = cur.groups.map { g -> g.name to g.parts.filter { it.interSlot == islot } }.filter { it.second.isNotEmpty() }
+                                        if (inSlot.isEmpty()) full("empty") {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text("この枠の部品はまだないよ", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                                                TextButton(onClick = { editing = PartEditTarget(null, cur.id, islot.group) }, contentPadding = SmallPad) { Text("＋追加") }
+                                            }
+                                        }
+                                        inSlot.forEach { (gname, list) ->
+                                            full("g-$gname") { GroupHeader("2人目・$gname", list.size) { editing = PartEditTarget(null, cur.id, islot.group) } }
+                                            partsBlock("p-$gname", list)
+                                        }
+                                    }
+                                    if (!pc.secondOn || islot == InterSlot.ACTION) legacy.forEach { (gname, list) ->
+                                        full("g-legacy-$gname") { GroupHeader("1人目の動き（相手といっしょ・従来）", list.size) { editing = PartEditTarget(null, cur.id, gname) } }
+                                        partsBlock("p-legacy-$gname", list)
                                     }
                                 } else if (cur.id == PersonMeta.PERSON) {
                                     full("person") {
@@ -322,7 +349,7 @@ fun PartsPicker(vm: AppViewModel, onClose: () -> Unit) {
             }
 
             // ---- 重ねて出すもの ----
-            styleTarget?.let { p -> StyleSheet(p, pc.styles[p.id], colorOnly = p.categoryId != "outfit", skin = p.personSlot == PersonSlot.SKIN,
+            styleTarget?.let { p -> StyleSheet(p, pc.styles[p.id], colorOnly = p.categoryId != "outfit" && p.interSlot != InterSlot.OUTFIT, skin = p.personSlot == PersonSlot.SKIN,
                 onChange = { pc.setStyle(p, it) }, onClose = { styleTarget = null }) }
             genConfig?.let { c -> ThumbGenPanel(vm, c, onChange = { genConfig = it }, onClose = { genConfig = null }) }
         }
@@ -351,6 +378,7 @@ private fun CategoryHeader(c: PartCategory, onRandom: () -> Unit, onGen: () -> U
             when {
                 c.id == "outfit" -> "服装: 上半身・下半身はレイヤーごとに1つ（選び直すと入れ替わる）"
                 c.id == PersonMeta.PERSON -> "人物: 髪・顔・体の枠を選んでから部品を選んでね（🎲は今の枠だけ）"
+                c.id == SecondPerson.CAT -> "2人目・関わり: 「2人目を追加」をONにすると、相手・髪・服などの枠が出るよ（🎲は今の枠だけ）"
                 c.id == PoseMeta.POSE -> "ポーズ: 枠を選んでから部品を選んでね。動作は全身ポーズにも重ねられるよ（🎲は今の枠だけ）"
                 !c.multi -> "${c.nameJa}: 1つだけ選べるよ（選び直すと入れ替わる）"
                 else -> "${c.nameJa}: いくつでも選べるよ"
@@ -443,7 +471,7 @@ private fun SelectedPanel(vm: AppViewModel, onStyle: (Part) -> Unit, onJump: (Pa
                 Column(Modifier.weight(1f).alpha(if (on) 1f else 0.5f)) {
                     Text(p.ja + (pc.styles[p.id]?.let { "（${it.labelJa()}）" } ?: ""), style = MaterialTheme.typography.bodyMedium,
                         textDecoration = if (on) null else TextDecoration.LineThrough)
-                    Text((catName[p.categoryId] ?: p.categoryId) + " › " + (p.slot?.label ?: p.personSlot?.label ?: p.poseSlot?.ja ?: p.groupName) + if (on) "" else "・OFF", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+                    Text((catName[p.categoryId] ?: p.categoryId) + " › " + (p.slot?.label ?: p.personSlot?.label ?: p.poseSlot?.ja ?: p.interSlot?.let { "2人目・" + it.ja } ?: p.groupName) + if (on) "" else "・OFF", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
                 }
                 if (PersonMeta.styleable(p)) TextButton(onClick = { onStyle(p) }, contentPadding = SmallPad) { Text("🎨") }
                 IconButton(onClick = { pc.toggle(p) }) { Icon(Icons.Filled.Clear, "外す") }
@@ -581,6 +609,45 @@ private fun PersonPanel(vm: AppViewModel, slot: PersonSlot, onSlot: (PersonSlot)
     }
 }
 
+// ---------------- v3.5: 2人目・関わり ----------------
+
+@Composable
+private fun InterPanel(vm: AppViewModel, slot: InterSlot, onSlot: (InterSlot) -> Unit, onStyle: (Part) -> Unit) {
+    val pc = vm.pc
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.testTag("interPanel")) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { pc.updateSecondOn(!pc.secondOn) }) {
+            Column(Modifier.weight(1f)) {
+                Text("2人目を追加", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(if (pc.secondOn) "2人目は別の文で書くよ（1人目に髪色や服が混ざりにくい）" else "OFF：1人だけのプロンプト（2人目の部品は入らないよ）",
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, maxLines = 2)
+            }
+            Switch(checked = pc.secondOn, onCheckedChange = { pc.updateSecondOn(it) }, modifier = Modifier.testTag("secondToggle"))
+        }
+        if (pc.secondOn) {
+            Text("2人目の${slot.ja} をえらんでるよ" + if (slot.single) "（1つだけ）" else "（いくつでも）",
+                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            InterSlot.ROWS.forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    row.forEach { s ->
+                        val ch = pc.interPart(s)
+                        SlotButton(s.ja, ch, slot == s, pc.markerOf(ch), "mk:inter-" + s.id, Modifier.weight(1f).testTag("islotBtn:" + s.id)) { onSlot(s) }
+                    }
+                }
+            }
+            if (slot == InterSlot.OUTFIT || slot == InterSlot.FEATURE) {
+                val target = pc.interPart(slot).lastOrNull { PersonMeta.styleable(it) }
+                if (target != null) OutlinedButton(onClick = { onStyle(target) }, contentPadding = SmallPad, modifier = Modifier.fillMaxWidth().testTag("interColor")) {
+                    Text("🎨 2人目の色（「${target.ja}」）" + (pc.styles[target.id]?.let { "：${it.labelJa()}" } ?: ""), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                } else Text("服や小物を選ぶと、🎨で色も付けられるよ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+            }
+        } else {
+            val n = InterSlot.entries.sumOf { pc.interPart(it).size }
+            if (n > 0) Text("2人目の部品を${n}個えらんでるけど、OFFなので今は入らないよ", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.testTag("secondOffNote"))
+        }
+    }
+}
+
 // ---------------- v3.3: ポーズ（かんたん / くわしく） ----------------
 
 @Composable
@@ -626,7 +693,7 @@ private fun CurrentSelStrip(list: List<Part>, pc: PartsController, onTap: (Part)
         if (list.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             list.forEach { p ->
                 val on = p.id !in pc.disabled
-                val where = p.slot?.shortLabel ?: p.personSlot?.ja ?: p.poseSlot?.ja
+                val where = p.slot?.shortLabel ?: p.personSlot?.ja ?: p.poseSlot?.ja ?: p.interSlot?.let { "2人目" + it.ja }
                 val overridden = p.poseSlot == PoseSlot.WHOLE && pc.wholePoseOverridden()
                 Row(verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(cs.surface).border(1.dp, cs.secondary, RoundedCornerShape(12.dp))
